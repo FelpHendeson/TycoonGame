@@ -113,7 +113,7 @@ export function nascerMato(t: Terreno, q: number, novoId: () => number, semente:
   const r = sorteio(semente * 31 + q), d = dentroQuadra(q), tipos: TipoEnfeite[] = ['arvore-0', 'arbusto-0', 'arbusto-0', 'pedra', 'arvore-0', 'pedra'];
   for (let i = 0; i < 22; i++) {
     const tipo = tipos[Math.floor(r() * tipos.length)], { w, h } = ENFEITES[tipo], e = { id: novoId(), tipo, x: d.x + Math.floor(r() * (QUADRA - w)), y: d.y + 1 + Math.floor(r() * (QUADRA - 1)), w, h };
-    const folga = { x: e.x - 1, y: e.y - 1, w: w + 2, h: h + 2 };
+    const alto = tipo === 'arvore-0' ? 3 : 1, folga = { x: e.x - 1, y: e.y - alto, w: w + 2, h: h + alto + 1 }; // a copa nao pode cobrir a frente de um predio
     if (!porqueNaoCabe(t, e) && !t.enfeites.some((o) => cruza(o, folga)) && !t.predios.some((o) => cruza(o, folga))) t.enfeites.push(e);
   }
 }

@@ -28,13 +28,13 @@ export function iniciarUI(c: Fazenda) {
   $('#ui').innerHTML = `
   <div id="hud" hidden>
     <button id="nivel" data-g="diario"><b>1</b><span><em></em><div class="barra"><i></i></div></span></button>
-    <div id="grana">${ic('i-moeda', 24)}<b></b></div>
+    <div id="grana">${ic('i-moeda', 22)}<b></b></div>
     <button id="meta" data-g="meta"></button>
-    <button id="cfg" data-g="config" aria-label="Configurações">${ic('i-config', 28)}</button>
+    <button id="cfg" data-g="config" aria-label="Configurações">${ic('i-config', 26)}</button>
     <div id="viagem" hidden></div>
     <div id="joy"><i></i></div>
-    <div id="lado"><button id="modo" data-g="modo">${ic('i-morro', 32)}<span></span></button><button id="ver" data-g="ver" hidden>${ic('i-encomenda', 24)}<span>Ver</span></button><button id="acao" data-g="acao"></button></div>
-    <nav>${[['construir', 'Construir'], ['vender', 'Vender'], ['insumos', 'Insumos', 'i-racao'], ['equipe', 'Equipe'], ['casa', 'Casa']].map(([a, n, i]) => `<button data-g="${a}">${ic(i ?? 'i-' + a, 28)}<span>${n}</span></button>`).join('')}</nav>
+    <div id="lado"><button id="modo" data-g="modo">${ic('i-morro', 28)}<span></span></button><button id="ver" data-g="ver" hidden>${ic('i-encomenda', 24)}<span>Ver</span></button><button id="acao" data-g="acao"></button></div>
+    <nav>${[['construir', 'Construir'], ['vender', 'Vender'], ['insumos', 'Insumos', 'i-racao'], ['equipe', 'Equipe'], ['casa', 'Casa']].map(([a, n, i]) => `<button data-g="${a}">${ic(i ?? 'i-' + a, 30)}<span>${n}</span></button>`).join('')}</nav>
   </div>
   <div id="obra" hidden></div><div id="avisos" aria-live="polite"></div><div id="tela" hidden></div><div id="fala" hidden></div><div id="festa" hidden></div><div id="vire">${ic('i-mover', 48)}<b>Vire o celular</b><span>O jogo é com a tela deitada.</span></div>`;
   const solta = () => setTimeout(() => { apertado = false; }, 60); $('#ui').addEventListener('pointerdown', (e) => { apertado = !!(e.target as HTMLElement).closest('button'); }, true); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, solta, true);
@@ -61,7 +61,7 @@ function atualizar() {
   if (tela?.vivo && !apertado && !document.activeElement?.matches('#tela input,#tela textarea')) desenhar();
 }
 let ultimaAcao = '';
-function atualizarAcao() { if (!jogo.pronto || apertado) return; const p = cena.perto, g = jogo.modo === 'gestor', k = g ? 'g' : p ? p.icone + p.rotulo : ''; $('#ver').hidden = g || !p?.ver || p.ver === p.faz; if (k === ultimaAcao) return; ultimaAcao = k; const a = $('#acao'); a.classList.toggle('vazio', !k); a.innerHTML = g ? `${ic('i-coletar', 40)}<span>Coletar tudo</span>` : p ? `${ic(p.icone, 40)}<span>${esc(p.rotulo)}</span>` : ''; }
+function atualizarAcao() { if (!jogo.pronto || apertado) return; const p = cena.perto, g = jogo.modo === 'gestor', k = g ? 'g' : p ? p.icone + p.rotulo : ''; $('#ver').hidden = g || !p?.ver || p.ver === p.faz; if (k === ultimaAcao) return; ultimaAcao = k; const a = $('#acao'); a.classList.toggle('vazio', !k); a.innerHTML = g ? `${ic('i-coletar', 32)}<span>Coletar<br>tudo</span>` : p ? `${ic(p.icone, 36)}<span>${esc(p.rotulo)}</span>` : ''; }
 function joystick() {
   const j = $('#joy'), b = $('#joy i'); let id = -1; const m = (e: PointerEvent) => { const r = j.getBoundingClientRect(), R0 = r.width / 2; let x = (e.clientX - r.left - R0) / (R0 * 0.75), y = (e.clientY - r.top - R0) / (R0 * 0.75); const k = Math.hypot(x, y); if (k > 1) { x /= k; y /= k; } b.style.transform = `translate(${x * R0 * 0.55}px,${y * R0 * 0.55}px)`; const morto = k < 0.18; jogo.controle.x = morto ? 0 : x; jogo.controle.y = morto ? 0 : y; };
   const sai = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; b.style.transform = ''; jogo.controle.x = jogo.controle.y = 0; }; j.addEventListener('pointerdown', (e) => { acordar(); id = e.pointerId; j.setPointerCapture(id); m(e); }); j.addEventListener('pointermove', (e) => { if (e.pointerId === id) m(e); }); j.addEventListener('pointerup', sai); j.addEventListener('pointercancel', sai); j.addEventListener('lostpointercapture', sai);

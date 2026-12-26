@@ -10,18 +10,20 @@ shutil.rmtree(SAI, ignore_errors=True); os.makedirs(SAI)
 subprocess.run(py + [f'{AQUI}/desenhar.py', T], check=True)
 subprocess.run(py + [f'{AQUI}/recortar.py', FONTE, T], check=True)
 subprocess.run(py + [f'{AQUI}/historia.py', T, FONTE, SAI], check=True)
-subprocess.run(py + [f'{AQUI}/gente.py'], check=True)
 subprocess.run(py + [f'{AQUI}/icone.py', T], check=True)
-pecas, W, x, y, h, quadros = [], 512, 1, 1, 0, {}
+# o que ainda e do desenho antigo entra no dobro do tamanho; o visual novo escreve por cima
+os.remove(f'{T}/chao.png')
+for f in glob.glob(f'{T}/*.png'): im = Image.open(f).convert('RGBA'); im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(f)
+subprocess.run(py + [f'{AQUI}/visual.py', FONTE, T, SAI], check=True)
+pecas, W, x, y, h, quadros = [], 1024, 2, 2, 0, {}
 for f in sorted(glob.glob(f'{T}/*.png')):
     n = os.path.basename(f)[:-4]; im = Image.open(f).convert('RGBA')
-    if n == 'chao': im.save(f'{SAI}/chao.png'); continue
     im.save(f'{SAI}/{n}.png'); pecas.append((n, im))
 pecas.sort(key=lambda p: -p[1].height)
-folha = Image.new('RGBA', (W, 512))
+folha = Image.new('RGBA', (W, 1024))
 for n, im in pecas:
-    if x + im.width + 1 > W: x, y, h = 1, y + h + 1, 0
-    folha.paste(im, (x, y)); quadros[n] = {'frame': {'x': x, 'y': y, 'w': im.width, 'h': im.height}}; x += im.width + 1; h = max(h, im.height)
-assert y + h < 512, 'atlas cheio'
-folha.save(f'{SAI}/atlas.png'); json.dump({'frames': quadros, 'meta': {'size': {'w': W, 'h': 512}}}, open(f'{SAI}/atlas.json', 'w'))
+    if x + im.width + 2 > W: x, y, h = 2, y + h + 2, 0
+    folha.paste(im, (x, y)); quadros[n] = {'frame': {'x': x, 'y': y, 'w': im.width, 'h': im.height}}; x += im.width + 2; h = max(h, im.height)
+assert y + h < 1024, 'atlas cheio'
+folha.save(f'{SAI}/atlas.png'); json.dump({'frames': quadros, 'meta': {'size': {'w': W, 'h': 1024}}}, open(f'{SAI}/atlas.json', 'w'))
 shutil.rmtree(T); print(len(quadros), 'pecas')

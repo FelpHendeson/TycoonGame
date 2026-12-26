@@ -111,7 +111,7 @@ export const ROUPAS = {
   calcado: ['Botina', 'Galocha', 'Sapato social enlameado'], cabeca: ['Chapéu de palha', 'Boné', 'Lenço'],
 };
 export const CORES = ['#b8402e', '#3f6fa0', '#4f8a3a', '#e0aa38', '#7a4a2c', '#e8dcc4'];
-export const PELES = ['#f3c9a0', '#e0a878', '#c08050', '#8a5434', '#5c3624'], CABELOS = ['#2c1c18', '#5a3420', '#9a5a2c', '#d8a848', '#9a9a9a'];
+export const PELES = ['#f7bd86', '#e6a066', '#c08050', '#8a5434', '#5c3624'], CABELOS = ['#2c1c18', '#5a3420', '#9a5a2c', '#d8a848', '#9a9a9a'];
 
 export const NOMES_EQUIPE = ['Bento', 'Cida', 'Damião', 'Elza', 'Firmino', 'Graça', 'Ivo', 'Jandira', 'Lázaro', 'Marlene', 'Nico', 'Odete', 'Pedrinho', 'Quitéria', 'Raimundo', 'Sônia', 'Tião', 'Valdete', 'Wilson', 'Zeca'];
 export const FALAS_EQUIPE = ['Converso com galinha. Elas respondem.', 'Acordo antes do galo. Ele não gosta.', 'Sei assobiar em três tons.', 'Trouxe meu próprio café.', 'Já fui goleiro. Não pergunte.', 'Chego cedo e almoço cedo.', 'Planta comigo cresce por educação.', 'Meu chapéu também trabalha.'];
