@@ -17,6 +17,8 @@ FOLHAS = {
     '11-objetos': (6, 4, [('caminhonete-lado-0', 92, 1), ('caminhonete-lado-1', 92, 1), ('porteira', 84, 1), ('placa', 42, 1), ('cerca', 44, 1), ('ninhos', 84, 1), ('galinha-branca', 29, 1), ('galinha-marrom', 29, 1), ('galinha-branca-b', 32, 1),
                           ('galo', 40, 1), ('pintinho', 17, 1), ('galinha-chocando', 40, 1), ('cachorro-0', 46, 1), ('teiu-0', 56, 1), ('lagarta', 24, 0), ('alface-2', 30, 0), ('couve-2', 32, 0), ('rucula-2', 30, 0),
                           ('muda', 20, 0), ('muda-media', 24, 0), ('milho-0', 28, 0), ('milho-1', 34, 0), ('milho-2', 38, 0), ('balao', 52, 0)]),
+    '16-cabecas': (6, 4, [None] * 21 + [('caminhonete-baixo-0', 62, 1), ('caminhonete-cima-0', 60, 1), ('caminhonete-cima-1', 60, 1)]),
+    '17-moveis': (6, 4, [('m-' + n, l, 0) for n, l in zip('colchao cama mesa cadeira fogao geladeira armario estante sofa tapete cortina rede luminaria radio quadro vaso bau relogio ventilador filtro'.split(), (92, 92, 84, 44, 84, 46, 84, 80, 92, 88, 84, 92, 40, 46, 60, 46, 60, 44, 44, 40))] + [None, None, ('balde', 40, 0), None]),
     '13-icones': (6, 5, [('i-' + n, 40, 0) for n in 'adubo alerta apagar caminho casa coletar config construir conversa coracao cortado defesa diario encomenda equipe fertilizante milho moeda morro mover ovo passo plantar racao regar roupa sol terreno vender xp'.split()]),
 }
 abre = lambda n: np.asarray(Image.open(f'{ORI}/{n}.png').convert('RGB')).astype(int)
@@ -53,12 +55,19 @@ def sombra(p, tipo):
 def pecas():
     guarda = {}
     for folha, (c, l, lista) in FOLHAS.items():
-        for (nome, larg, som), p in zip(lista, separa(abre(folha), c, l)):
+        for item, p in zip(lista, separa(abre(folha), c, l)):
+            if not item: continue
+            nome, larg, som = item
             if nome.startswith('i-'):
                 q = reduz(p, 0, alt=round(38 * min(1, p.shape[0] / p.shape[1]))); im = Image.new('RGBA', (40, 40)); im.alpha_composite(Image.fromarray(q), ((40 - q.shape[1]) // 2, (40 - q.shape[0]) // 2)); im.save(f'{SAI}/{nome}.png'); continue
             q = reduz(p, larg); guarda[nome] = q; sombra(q, som).save(f'{SAI}/{nome}.png')
     for n in ('alface', 'couve', 'rucula'): Image.fromarray(guarda['muda']).save(f'{SAI}/{n}-0.png'); Image.fromarray(guarda['muda-media']).save(f'{SAI}/{n}-1.png')
     Image.fromarray(guarda['alface-2']).save(f'{SAI}/alface.png'); Image.open(f'{SAI}/galinha-branca-b.png').save(f'{SAI}/galinha-cisca.png')
+    Image.open(f'{SAI}/caminhonete-baixo-0.png').save(f'{SAI}/caminhonete-baixo-1.png')
+    c = list(separa(abre('17-moveis'), 6, 4)); f = lambda p, l, a: Image.fromarray(p[6:-6, 6:-6, :3]).resize((l, a), Image.BOX).quantize(40, dither=0).convert('RGB')
+    f(c[20], 128, 128).save(f'{SAI}/piso-madeira.png'); f(c[21], 96, 96).save(f'{SAI}/parede.png')
+    h = Image.open(f'{ORI}/18-historia.png').convert('RGB')
+    for n in range(4): x, y = n % 2 * 768, n // 2 * 512; h.crop((x + 3, y + 40, x + 765, y + 469)).resize((640, 360), Image.LANCZOS).quantize(128, dither=0).save(f'{FINAL}/historia-{n + 1}.png')
     for n in ('cachorro', 'teiu'):   # segundo passo: as patas mudam de lugar
         q = guarda[n + '-0'].copy(); h = q.shape[0]; c = int(h * .72); m = q.shape[1] // 2; q[c:, :m] = np.roll(q[c:, :m], 3, 1); q[c:, m:] = np.roll(q[c:, m:], -3, 1); sombra(q, 1).save(f'{SAI}/{n}-1.png')
 
@@ -96,27 +105,61 @@ def chao():
     b.save(f'{FINAL}/bordas.png')
 
 # ---------- gente ----------
-QW, QH = 60, 78
+QW, QH, QUEIXO = 60, 86, 52
 PELE, CABELO, CIMA, BAIXO, PE, CABECA = 2, 3, 4, 5, 6, 7
+def tons(q, m):
+    """junta cor e material: alfa 254 quer dizer que o vermelho e o material e o verde e o tom; o resto fica na cor original"""
+    o = q.copy(); lum = q[..., :3] @ np.array([.4, .45, .15])
+    for k in range(2, 8):
+        n = m == k
+        if n.any(): o[n, 0] = k * 20; o[n, 1] = (lum[n] / max(20, np.percentile(lum[n], 88 if k == PELE else 60)) * 128).clip(40, 200); o[n, 2] = 0; o[n, 3] = 254
+    return o
+def cores(q):
+    c = q[..., :3].astype(float) / 255; mx, mn = c.max(2), c.min(2); d = np.maximum(mx - mn, 1e-6); r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    return np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60, d / np.maximum(mx, 1e-6), mx, q[..., 3] > 0
+def encaixa(q, cx, base, meio=QW // 2, y=QUEIXO):
+    """poe q num quadro vazio, com a coluna cx no meio e a linha base em y"""
+    t = Image.new('RGBA', (QW, QH)); t.paste(Image.fromarray(q), (meio - cx, y - base)); return np.asarray(t).copy()
 def gente():
-    """bonecos.png: em cima a cor original (3 pessoas x 9 quadros), embaixo o mapa de material (vermelho) e tom (verde) para trocar as cores no jogo"""
-    ps = list(separa(abre('14-gente'), 9, 3)); f = np.zeros((QH * 6, QW * 9, 4), 'uint8')
+    """bonecos.png, 9 quadros por linha (frente, costas, lado x parado, passo, passo). Linhas: 0 Jussara, 1 Anselmo, 2 a 4 calca com cada calcado, 5 a 7 bermuda com cada calcado, 8 a 10 camisas,
+    11 peito da jardineira. Depois, so 3 quadros (frente, costas, lado): 12 a 15 cabelos com cabeca, 16 a 18 chapeus"""
+    f = np.zeros((QH * 19, QW * 9, 4), 'uint8')
+    def por(l, i, q): f[l * QH:(l + 1) * QH, i * QW:(i + 1) * QW] = q
+    ps = list(separa(abre('14-gente'), 9, 3))
+    for n, l in enumerate((1, 2)):
+        esc = 73 / max(p.shape[0] for p in ps[l * 9:l * 9 + 9])
+        for i in range(9):
+            q = reduz(ps[l * 9 + i], 0, 40, round(ps[l * 9 + i].shape[0] * esc)); h = q.shape[0]; xs = np.nonzero((q[int(h * .6):] if l == 1 else q[:h // 3])[..., 3].any(0))[0]; por(n, i, encaixa(q, round((xs[0] + xs[-1]) / 2), h, y=QH - 3))
+    ps = list(separa(abre('15-roupas'), 9, 3)); K = .323; corpo = {}
     for l in range(3):
-        esc = 73 / max(p.shape[0] for p in ps[l * 9:l * 9 + 9]); fila = [reduz(p, 0, 40, round(p.shape[0] * esc)) for p in ps[l * 9:l * 9 + 9]]
-        for i, q in enumerate(fila):
-            h, w = q.shape[:2]; cab = np.nonzero(q[:h // 3, :, 3].any(0))[0]; cx = round((cab[0] + cab[-1]) / 2) if l != 1 else round(np.nonzero(q[int(h * .6):, :, 3].any(0))[0][[0, -1]].mean()); x0, y0 = QW // 2 - cx, QH - 3 - h
-            c = q[..., :3].astype(float) / 255; mx, mn = c.max(2), c.min(2); d = np.maximum(mx - mn, 1e-6); r, g, b = c[..., 0], c[..., 1], c[..., 2]; hue = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60; sat = d / np.maximum(mx, 1e-6)
-            y = np.arange(h)[:, None] / h * np.ones(w); m = np.zeros((h, w), int); claro = mx > .24; op = q[..., 3] > 0
-            m[(y < .5) & (mx <= .46) & (mx > .2) & (hue < 34)] = CABELO; m[claro & (mx > .5) & (hue > 8) & (hue <= 40) & (y > .2) & (y < .8)] = PELE; m[(y < .5) & (mx > .46) & (hue >= 32) & (hue < 60) & (sat > .62)] = CABECA; m[(y < .2) & claro & (hue < 60)] = CABECA
-            corpo = (y > .47) & claro
-            if l == 0: m[corpo & ((hue < 14) | (hue > 345)) & (sat > .55) & (y < .8)] = CIMA; m[corpo & (hue > 180) & (hue < 245) & (sat > .3)] = BAIXO
-            if l == 1: m[corpo & (hue > 62) & (hue < 130)] = CIMA; m[corpo & (y > .66) & (y < .86) & (hue < 36) & (mx < .62)] = BAIXO
-            m[(y > .86) & claro & (hue < 40) & (m != BAIXO)] = PE; m[~op] = 0
-            lum = q[..., :3] @ np.array([.4, .45, .15]); tom = np.zeros((h, w))
-            for k in (PELE, CABELO, CIMA, BAIXO, PE, CABECA):
-                if (m == k).any(): tom[m == k] = (lum[m == k] / max(20, np.percentile(lum[m == k], 88 if k == PELE else 60)) * 128).clip(40, 200)
-            quadro = Image.new('RGBA', (QW, QH)); s = Image.new('L', (QW, QH)); ImageDraw.Draw(s).ellipse((QW // 2 - 15, QH - 9, QW // 2 + 17, QH - 1), fill=88); quadro.paste(Image.new('RGBA', (QW, QH), (24, 40, 20, 255))); quadro.putalpha(s)
-            t = Image.new('RGBA', (QW, QH)); t.paste(Image.fromarray(q), (x0, y0)); quadro.alpha_composite(t); f[l * QH:(l + 1) * QH, i * QW:(i + 1) * QW] = np.asarray(quadro)
-            mp = np.dstack([m * 20, tom, m * 0, (m > 0) * 255]).astype('uint8'); t = Image.new('RGBA', (QW, QH)); t.paste(Image.fromarray(mp), (x0, y0)); f[(l + 3) * QH:(l + 4) * QH, i * QW:(i + 1) * QW] = np.asarray(t)
+        fator = 203 / ps[l * 9].shape[0]
+        for i in range(9):
+            p = ps[l * 9 + i]; q = reduz(p, 0, 48, round(p.shape[0] * fator * K)); xs = np.nonzero(q[:20, :, 3].any(0))[0]; q = encaixa(q, round((xs[0] + xs[-1]) / 2), 35); q[:QUEIXO] = 0
+            hue, sat, mx, op = cores(q); y = np.arange(QH)[:, None] - QUEIXO + np.zeros(QW); m = np.zeros((QH, QW), int); cl = op & (mx > .22)
+            m[cl & ((hue < 13) | (hue > 340)) & (sat > .6) & (y < 21)] = CIMA; m[cl & (hue > 185) & (hue < 250) & (sat > .3)] = BAIXO; m[cl & (hue >= 13) & (hue < 45) & (mx > .66)] = PELE
+            m[op & (mx > .17) & ((hue > 42) & (hue < 170) if l == 1 else ((hue < 45) | (hue > 340)) & ((mx <= .74) | (sat > .68))) & (y > (15 if l == 1 else 20))] = PE; corpo[l, i] = q, m, y
+    CINTURA = 16
+    for i in range(9):
+        for l in range(3):   # pernas e calcado saem juntos, do mesmo quadro, para nao abrir buraco entre os dois
+            q, m, y = corpo[l, i]; rot, _ = nd.label((m == PELE) & (y >= CINTURA)); perna = np.isin(rot, np.unique(rot[y >= CINTURA + 6])) & (rot > 0) | (y >= CINTURA + 6); some = (y < CINTURA) | ((y < CINTURA + 6) & (m != BAIXO) & (m != PE) & nd.binary_dilation((m == PELE) & ~perna, np.ones((3, 3)))); q, m = q.copy(), m.copy(); q[some] = 0; m[some] = 0
+            rot, n = nd.label(q[..., 3] > 0, np.ones((3, 3))); solto = rot != 1 + np.argmax(nd.sum(rot > 0, rot, range(1, n + 1))); solto &= y < CINTURA + 8; q[solto] = 0; m[solto] = 0
+            for baixo in range(2):
+                t, k = q.copy(), m.copy()
+                troca = (m == PELE) & perna if baixo == 0 else (m == BAIXO) & (y >= CINTURA + 6)
+                if troca.any(): v = t[..., :3].max(2) / np.median(t[troca][:, :3].max(1)); t[troca, :3] = np.clip(np.array([(58, 100, 160), (250, 190, 130)][baixo]) * v[troca][:, None], 0, 255); k[troca] = [BAIXO, PELE][baixo]
+                por(2 + baixo * 3 + l, i, tons(t, k))
+            q, m, y = corpo[l, i]; q, m = q.copy(), m.copy(); braco = nd.binary_dilation((m == PELE) & (y < CINTURA + 6), np.ones((3, 3))) & (m != BAIXO) & (m != PE); some = (y >= CINTURA) & ~braco | (y >= CINTURA + 7); q[some] = 0; m[some] = 0
+            if l == 1:
+                if i < 6: m[(m == PELE) & (y < CINTURA) & (abs(np.arange(QW) - QW // 2) < 8)] = 0
+                hue, sat, mx, op = cores(q); botao = op & (hue > 33) & (hue < 62) & (sat > .58) & (mx > .6) & (y < 12) & nd.binary_dilation(m == BAIXO, iterations=2) | (op & (q[..., :3].max(2) > 60) & (m == 0) & (y > 0) & (y < CINTURA) & (i < 6)); b = (m == BAIXO) | botao; peito = nd.binary_dilation(b) & (m == 0) & op & (y > 0) & nd.binary_erosion(op, iterations=2) | b
+                t = q.copy(); t[~peito] = 0; por(11, i, tons(t, np.where(b & ~botao, BAIXO, 0))); m[peito] = CIMA; q[peito, :3] = (200, 42, 34); q[peito & (y >= CINTURA - 2), :3] = (150, 30, 28)
+            por(8 + l, i, tons(q, m))
+    ps = list(separa(abre('16-cabecas'), 6, 4)); H = .675 * K
+    for n in range(12):
+        d = n % 3; p = ps[n]; q = reduz(p, round(p.shape[1] * H), 40); hue, sat, mx, op = cores(q); h = q.shape[0]; pele = op & (hue > 18) & (hue < 45) & (mx > .7) & (sat < .72); pele &= nd.binary_opening(pele, np.ones((2, 2))); ys, xs = np.nonzero(pele); costas = [(153, 80), (170, 78), (150, 88), (181, 74)][n // 3]
+        base, cx = (round(costas[0] * H), round(costas[1] * H)) if d == 1 else (ys.max() + 2, round((xs.min() + xs.max()) / 2) if d == 0 else xs.max() - 15); m = np.zeros(q.shape[:2], int); m[op & (mx > .2) & (hue < 40)] = CABELO; rosto = op & (hue > 14) & (hue < 45) & (mx > .7); rot, k = nd.label(rosto); grande = np.isin(rot, 1 + np.nonzero(nd.sum(rosto, rot, range(1, k + 1)) > (14 if d != 1 else 5))[0]) if k else rosto; grande &= (np.arange(h)[:, None] > base - (24 if d != 1 else 15)); m[grande] = PELE; por(12 + n // 3, d, encaixa(tons(q, m), cx, base, y=QUEIXO + 1))
+    # onde o topo de cada chapeu fica acima do queixo, e quanto ele anda para o lado
+    for n, (dx, topo) in enumerate([(0, 41), (0, 42), (0, 41), (0, 38), (0, 38), (3, 38), (0, 37), (0, 37), (-2, 37)]):
+        p = ps[12 + n]; q = reduz(p, round(p.shape[1] * H), 32); m = np.where((q[..., 3] > 0) & (q[..., :3].max(2) > 60), CABECA, 0); por(16 + n // 3, n % 3, encaixa(tons(q, m), q.shape[1] // 2 - dx, topo, y=QUEIXO))
     Image.fromarray(f).save(f'{FINAL}/bonecos.png')
 if __name__ == '__main__': pecas(); cercado(); retrato(); chao(); gente()

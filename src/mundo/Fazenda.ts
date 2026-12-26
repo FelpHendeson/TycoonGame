@@ -290,7 +290,7 @@ export class Fazenda extends Phaser.Scene {
     return [];
   }
   private dirige(rota: { x: number; y: number }[], cheia: 0 | 1, fim: () => void) {
-    this.viajando = true; const c = this.caminhonete.setVisible(true); let i = 0; const vai = () => { if (i >= rota.length) { this.viajando = false; fim(); return; } const p = rota[i++], dx = p.x - c.x, dy = p.y - c.y; c.setFrame('caminhonete-lado-' + cheia); if (Math.abs(dx) > 1) c.setFlipX(dx < 0); this.tweens.add({ targets: c, x: p.x, y: p.y, duration: Math.max(20, Math.hypot(dx, dy) * 9), onUpdate: () => c.setDepth(c.y), onComplete: vai }); }; vai();
+    this.viajando = true; const c = this.caminhonete.setVisible(true); let i = 0; const vai = () => { if (i >= rota.length) { this.viajando = false; fim(); return; } const p = rota[i++], dx = p.x - c.x, dy = p.y - c.y; if (Math.abs(dx) > Math.abs(dy)) c.setFrame('caminhonete-lado-' + cheia).setFlipX(dx < 0); else c.setFrame(`caminhonete-${dy < 0 ? 'cima' : 'baixo'}-${cheia}`).setFlipX(false); this.tweens.add({ targets: c, x: p.x, y: p.y, duration: Math.max(20, Math.hypot(dx, dy) * 9), onUpdate: () => c.setDepth(c.y), onComplete: vai }); }; vai();
   }
   private sair() { tocar('motor'); const r = this.rota(); r.push({ x: 61 * B, y: (M.TAM + 9) * B }); this.dirige(r, 1, () => { this.caminhonete.setVisible(!jogo.e.viagem); this.atualizar(); }); }
   private voltar() { tocar('motor'); if (this.viajando) return; this.caminhonete.setPosition(61 * B, (M.TAM + 9) * B); this.dirige([...this.rota()].reverse(), 0, () => { this.caminhonete.setFlipX(false); this.atualizar(); }); }

@@ -9,12 +9,11 @@ T = tempfile.mkdtemp(); py = [sys.executable]
 shutil.rmtree(SAI, ignore_errors=True); os.makedirs(SAI)
 subprocess.run(py + [f'{AQUI}/desenhar.py', T], check=True)
 subprocess.run(py + [f'{AQUI}/recortar.py', FONTE, T], check=True)
-subprocess.run(py + [f'{AQUI}/historia.py', T, FONTE, SAI], check=True)
-subprocess.run(py + [f'{AQUI}/icone.py', T], check=True)
 # o que ainda e do desenho antigo entra no dobro do tamanho; o visual novo escreve por cima
 os.remove(f'{T}/chao.png')
 for f in glob.glob(f'{T}/*.png'): im = Image.open(f).convert('RGBA'); im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(f)
 subprocess.run(py + [f'{AQUI}/visual.py', FONTE, T, SAI], check=True)
+subprocess.run(py + [f'{AQUI}/icone.py', T], check=True)
 pecas, W, x, y, h, quadros = [], 1024, 2, 2, 0, {}
 for f in sorted(glob.glob(f'{T}/*.png')):
     n = os.path.basename(f)[:-4]; im = Image.open(f).convert('RGBA')
