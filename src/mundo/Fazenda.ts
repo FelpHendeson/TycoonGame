@@ -20,7 +20,7 @@ export class Fazenda extends Phaser.Scene {
   private chao!: Phaser.Tilemaps.TilemapLayer; private grade!: Phaser.GameObjects.Graphics; private fantasma!: Phaser.GameObjects.Graphics; private fantasmaImg!: Img; private mudas: Img[] = []; private escondido = -1;
   private vistas = new Map<number, Vista>(); private enfeites = new Map<number, Img>(); private floresta: Img[] = []; private placas: { q: number; i: Img }[] = []; private solidos: M.Ret[] = [];
   jogador!: Boneco; private jussara!: Boneco; private anselmo!: Boneco; private equipe = new Map<number, Boneco>(); private cachorro: Bicho | null = null; private caminhonete!: Img; private viajando = false;
-  private teiu: { s: Spr; foge: boolean; pronto: boolean; cao: boolean } | null = null; private lagartas: Img[] = []; private zoom = { gestor: 1, fazendeiro: 2 }; private solta = false; private embalo = { x: 0, y: 0 };
+  private teiu: { s: Spr; foge: boolean; pronto: boolean; cao: boolean } | null = null; private lagartas: Img[] = []; /** quantos passos o jogador aproximou (ou afastou) em cada modo */ private zoom = { gestor: 0, fazendeiro: 0 }; private solta = false; private embalo = { x: 0, y: 0 };
   private toque: { x: number; y: number; cx: number; cy: number; ux: number; uy: number; ut: number; tipo: 'camera' | 'obra' | 'caminho'; bloco?: { x: number; y: number }; off?: { x: number; y: number }; agora: Ponto } | null = null;
   private previa: number[] = []; private relogio = 0; private passos = 0; perto: Perto | null = null;
   constructor() { super('Fazenda'); }
@@ -171,15 +171,15 @@ export class Fazenda extends Phaser.Scene {
   private cataUma(em?: Img) { const l = em ?? this.lagartas[0]; if (!l) return; this.lagartas = this.lagartas.filter((x) => x !== l); l.destroy(); tocar('limpar'); if (!this.lagartas.length) { jogo.diz(R.tirarLagartas(jogo.e, false), 'coletar'); } }
 
   // ---------- camera e toques ----------
-  /** passos de zoom inteiros. No mais longe ainda sobra mapa para os lados, para a camera sempre andar */
-  private zooms() { const h = this.scale.height, a = Math.max(1, Math.round(h / 440), Math.ceil(this.scale.width / (this.limites().w * B * 0.78))), b = Math.max(a + 1, Math.round(h / 280)), c = Math.max(b + 1, Math.round(h / 190)); return [a, b, c, c + Math.max(1, Math.round(c / 3))]; }
+  /** zoom sempre inteiro, para o pixel nao entortar. No mais longe ainda sobra mapa para os lados, para a camera sempre andar */
+  private zoomDe(modo: 'gestor' | 'fazendeiro', passos = this.zoom[modo]) { const h = this.scale.height, min = Math.max(1, Math.round(h / 440), Math.ceil(this.scale.width / (this.limites().w * B * 0.78))), perto = Math.max(min, Math.round(h / 190)); return Phaser.Math.Clamp((modo === 'gestor' ? Math.max(min, Math.round(h / 280)) : perto) + passos, min, perto + 2); }
   private modo() {
-    const c = this.cameras.main, b = this.limites(), g = jogo.modo === 'gestor', meio = c.midPoint, px = meio.x, py = meio.y; c.setZoom(this.zooms()[this.zoom[jogo.modo]]); this.embalo.x = this.embalo.y = 0;
+    const c = this.cameras.main, b = this.limites(), g = jogo.modo === 'gestor', meio = c.midPoint, px = meio.x, py = meio.y; c.setZoom(this.zoomDe(jogo.modo)); this.embalo.x = this.embalo.y = 0;
     c.setBounds(b.x * B, b.y * B, b.w * B, b.h * B); if (g || this.solta) c.centerOn(px, py);
   }
   /** muda o zoom sem tirar do lugar o ponto que esta debaixo dos dedos */
   private mudaZoom(d: number, em?: Ponto) {
-    const n = Phaser.Math.Clamp(this.zoom[jogo.modo] + d, 0, 3); if (n === this.zoom[jogo.modo]) return; const c = this.cameras.main, p = em ?? { x: c.width / 2, y: c.height / 2 }, w = this.noMundo(p); this.zoom[jogo.modo] = n; this.modo();
+    if (this.zoomDe(jogo.modo, this.zoom[jogo.modo] + d) === this.zoomDe(jogo.modo)) return; const c = this.cameras.main, p = em ?? { x: c.width / 2, y: c.height / 2 }, w = this.noMundo(p); this.zoom[jogo.modo] += d; this.modo();
     c.setScroll(w.x - c.width / 2 - (p.x - c.width / 2) / c.zoom, w.y - c.height / 2 - (p.y - c.height / 2) / c.zoom); this.prende(); if (jogo.modo === 'fazendeiro' && em) this.solta = true;
   }
   /** conta feita na hora, porque a matriz da camera do Phaser so muda no quadro seguinte */
@@ -196,7 +196,7 @@ export class Fazenda extends Phaser.Scene {
     const r = jogo.retObra(); if (r && 'x' in o && bx >= r.x - 1 && by >= r.y - 1 && bx <= r.x + r.w && by <= r.y + r.h) { t.tipo = 'obra'; t.off = { x: bx - o.x, y: by - o.y }; }
   }
   /** pega uma construcao ou enfeite para mudar de lugar, ja preso ao dedo */
-  private pega(x: M.Predio | M.Enfeite, w: Ponto) { jogo.vibrar(20); this.zoom.gestor = this.zoom[jogo.modo]; jogo.entrarObra({ ferramenta: 'mover', id: x.id, x: x.x, y: x.y }); if (this.toque) { this.toque.tipo = 'obra'; this.toque.off = { x: Math.floor(w.x / B) - x.x, y: Math.floor(w.y / B) - x.y }; } }
+  private pega(x: M.Predio | M.Enfeite, w: Ponto) { jogo.vibrar(20); this.zoom.gestor = this.cameras.main.zoom - this.zoomDe('gestor', 0); jogo.entrarObra({ ferramenta: 'mover', id: x.id, x: x.x, y: x.y }); if (this.toque) { this.toque.tipo = 'obra'; this.toque.off = { x: Math.floor(w.x / B) - x.x, y: Math.floor(w.y / B) - x.y }; } }
   private segura(p: Ponto) {
     if (jogo.parado || !this.toque || this.toque.tipo !== 'camera' || (jogo.obra && jogo.obra.ferramenta !== 'escolher')) return; const w = this.noMundo(p), x = this.predioEm(w.x, w.y) ?? (jogo.obra || jogo.modo === 'gestor' ? this.enfeiteEm(w.x, w.y) : null); if (x) this.pega(x, w);
   }
