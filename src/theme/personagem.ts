@@ -15,16 +15,16 @@ function quadro(d: CanvasRenderingContext2D, ox: number, oy: number, dir: number
     const alt = a.calcado === 1 ? 5 : 3; r(x, 30 - alt + s, 4, alt, tom(pe, esc)); if (lado) r(x + 4, 28 + s, 1, 2, tom(pe, esc)); r(x, 29 + s, lado ? 5 : 4, 1, tom(pe, 0.6)); if (a.calcado === 1) r(x, 30 - alt + s, 4, 1, tom(pe, 1.25)); if (a.calcado === 2) r(x + 1, 28 + s, 2, 1, '#8a5a38');
   });
   // tronco
-  const bx = lado ? 8 : 7, bw = lado ? 6 : 9; c(bx, 15, bw, 8, cima); c(bx + bw - 1, 15, 1, 8, tom(cima, 0.8));
+  const fem = a.corpo === 'f' ? 1 : 0, bx = lado ? 8 : 7, bw = lado ? 6 - fem : 9; c(bx, 15, bw, 8, cima); c(bx + bw - 1, 15, 1, 8, tom(cima, 0.8));
   if (a.cima === 0) { for (let y = 16; y < 23; y += 3) c(bx, y, bw, 1, tom(cima, 0.7)); for (let x = bx + 1; x < bx + bw; x += 3) c(x, 15, 1, 8, tom(cima, 1.25)); if (!lado && !costas) c(10, 15, 3, 7, '#f4ecd8'); }
   if (a.cima === 2 && !costas) { c(lado ? 12 : 11, 15, 1, 6, '#5a2a2a'); c(lado ? 11 : 9, 15, lado ? 2 : 5, 1, '#f8f4ea'); }
   if (a.baixo === 1) { if (costas) { c(8, 15, 2, 5, baixo); c(13, 15, 2, 5, baixo); c(7, 20, 9, 3, baixo); } else { c(bx + 1, 17, bw - 2, 6, baixo); c(bx + 1, 15, 1, 2, baixo); c(bx + bw - 2, 15, 1, 2, baixo); c(bx + 3, 18, bw - 6 || 1, 2, tom(baixo, 1.25)); } } else c(bx, 22, bw, 1, '#4a2c1a');
   // bracos
   const manga = a.cima === 1 ? 3 : 5; const braco = (x: number, dy: number, f = 1) => { c(x, 15 + dy, 3, manga, tom(cima, f * 0.92)); c(x, 15 + dy + manga, 3, 8 - manga, tom(pele, f)); };
-  if (lado) braco(9 + (q === 1 ? 1 : q === 2 ? -2 : 0), 0, 0.95); else { braco(4, q === 1 ? -1 : 0); braco(16, q === 2 ? -1 : 0, 0.9); }
+  if (lado) braco(9 + (q === 1 ? 1 : q === 2 ? -2 : 0), 0, 0.95); else { braco(4 + fem, q === 1 ? -1 : 0); braco(16 - fem, q === 2 ? -1 : 0, 0.9); }
   // cabeca
   c(6, 5, 11, 10, pele); c(7, 14, 9, 1, tom(pele, 0.85)); if (!lado) { c(5, 9, 1, 3, pele); c(17, 9, 1, 3, tom(pele, 0.9)); }
-  if (!costas) { const O = '#241612'; if (lado) { c(14, 9, 1, 3, O); c(17, 11, 1, 1, pele); c(13, 12, 1, 1, tom(pele, 0.88)); } else { c(8, 9, 2, 3, O); c(13, 9, 2, 3, O); c(8, 9, 1, 1, '#fff'); c(13, 9, 1, 1, '#fff'); c(10, 13, 3, 1, tom(pele, 0.7)); c(7, 12, 1, 1, '#e89a80'); c(15, 12, 1, 1, '#e89a80'); } }
+  if (!costas) { const O = '#241612'; if (lado) { c(14, 9, 1, 3, O); c(17, 11, 1, 1, pele); c(13, 12, 1, 1, tom(pele, 0.88)); } else { c(8, 9, 2, 3, O); c(13, 9, 2, 3, O); c(8, 9, 1, 1, '#fff'); c(13, 9, 1, 1, '#fff'); c(10, 13, 3, 1, tom(pele, 0.62)); c(9, 12, 1, 1, tom(pele, 0.72)); c(13, 12, 1, 1, tom(pele, 0.72));  } }
   // cabelo
   const s2 = tom(cab, 1.3), s0 = tom(cab, 0.75);
   if (costas) { c(6, 4, 11, 9, cab); c(7, 5, 4, 1, s2); c(6, 12, 11, 1, s0); } else { c(6, 4, 11, 3, cab); c(7, 4, 5, 1, s2); if (lado) { c(5, 4, 6, 7, cab); c(5, 10, 5, 1, s0); } else { c(5, 5, 2, 5, cab); c(16, 5, 2, 5, cab); c(9, 7, 3, 1, cab); } }

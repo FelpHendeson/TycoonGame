@@ -104,13 +104,13 @@ export const MOVEIS: Record<string, { nome: string; custo: number; bom: number; 
   vaso: { nome: 'Vaso', custo: 90, bom: 3, w: 1, h: 1 }, bau: { nome: 'Baú', custo: 200, bom: 2, w: 1, h: 1 }, relogio: { nome: 'Relógio', custo: 130, bom: 2, w: 1, h: 1, parede: true },
   ventilador: { nome: 'Ventilador', custo: 190, bom: 3, w: 1, h: 1 }, filtro: { nome: 'Filtro de barro', custo: 170, bom: 4, w: 1, h: 1 },
 };
-export const COMODO = { w: 12, h: 5 };
+export const COMODO = { w: 12, h: 4 };
 
 export const ROUPAS = {
   cima: ['Camisa xadrez', 'Camiseta lisa', 'Camisa de escritório'], baixo: ['Calça jeans', 'Jardineira', 'Bermuda'],
   calcado: ['Botina', 'Galocha', 'Sapato social enlameado'], cabeca: ['Chapéu de palha', 'Boné', 'Lenço'],
 };
-export const CORES = ['#b8402e', '#3f6fa0', '#4f8a3a', '#e0aa38', '#8a5a9c', '#e8dcc4'];
+export const CORES = ['#b8402e', '#3f6fa0', '#4f8a3a', '#e0aa38', '#7a4a2c', '#e8dcc4'];
 export const PELES = ['#f3c9a0', '#e0a878', '#c08050', '#8a5434', '#5c3624'], CABELOS = ['#2c1c18', '#5a3420', '#9a5a2c', '#d8a848', '#9a9a9a'];
 
 export const NOMES_EQUIPE = ['Bento', 'Cida', 'Damião', 'Elza', 'Firmino', 'Graça', 'Ivo', 'Jandira', 'Lázaro', 'Marlene', 'Nico', 'Odete', 'Pedrinho', 'Quitéria', 'Raimundo', 'Sônia', 'Tião', 'Valdete', 'Wilson', 'Zeca'];

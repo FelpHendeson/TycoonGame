@@ -68,6 +68,6 @@ class Jogo {
     if (caiu.length) this.emit('aviso', `Sem caminho até a porteira: ${caiu.map((p) => PREDIOS[p.tipo].nome).join(', ')}. Nada se perde. Use Desfazer se foi sem querer.`, 'ruim'); this.mudouMapa(); this.emit('obra'); return mudou.length;
   }
   desfazer() { const f = this.pilha.pop(); if (!f) return; f(); tocar('caminho'); this.mudouMapa(); this.emit('obra'); }
-  ligarPorteira(p: M.Predio) { const c = M.caminhoAte(this.e, p); if (!c) { this.emit('aviso', 'Não achei passagem. Mova algo ou limpe o mato em volta.', 'ruim'); return; } this.mexerCaminhos(c, true); this.emit('aviso', `${PREDIOS[p.tipo].nome} ligado à porteira.`, 'bom'); }
+  ligarPorteira(p: M.Predio) { const c = M.caminhoAte(this.e, p); if (!c) { this.emit('aviso', 'Não achei passagem. Mova algo ou limpe o mato em volta.', 'ruim'); return; } this.mexerCaminhos(c, true); this.emit('aviso', `Caminho feito até a porteira: ${PREDIOS[p.tipo].nome}.`, 'bom'); }
 }
 export const jogo = new Jogo();

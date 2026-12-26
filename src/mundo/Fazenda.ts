@@ -229,7 +229,7 @@ export class Fazenda extends Phaser.Scene {
 
   // ---------- efeitos ----------
   private voar(texto: string, x: number, y: number, icone?: string) {
-    const f = icone && (icone in ITENS ? ITENS[icone as keyof typeof ITENS].icone : icone), z = this.cameras.main.zoom, t = this.add.text(x + (f ? 10 : 0), y - 4, texto, { fontFamily: 'Baloo 2', fontSize: `${Math.round(13 * z)}px`, color: '#fff6e0', stroke: '#261814', strokeThickness: 4 * z, fontStyle: 'bold' }).setScale(1 / z).setOrigin(0, 0.5).setDepth(99999), l: Phaser.GameObjects.GameObject[] = [t]; if (f) l.push(this.add.image(x, y - 4, 'a', f).setDepth(99999));
+    const f = icone && (icone in ITENS ? ITENS[icone as keyof typeof ITENS].icone : icone), z = this.cameras.main.zoom, t = this.add.text(x + (f ? 10 : 0), y - 4, texto, { fontFamily: '"Baloo 2", sans-serif', fontSize: `${Math.round(13 * z)}px`, color: '#fff6e0', stroke: '#261814', strokeThickness: 4 * z, fontStyle: 'bold' }).setScale(1 / z).setOrigin(0, 0.5).setDepth(99999), l: Phaser.GameObjects.GameObject[] = [t]; if (f) l.push(this.add.image(x, y - 4, 'a', f).setDepth(99999));
     this.tweens.add({ targets: l, y: y - 30, alpha: { from: 1, to: 0, delay: 500, duration: 500 }, duration: 1000, ease: 'Quad.easeOut', onComplete: () => l.forEach((o) => o.destroy()) });
     if (!jogo.e.opcoes.calmo && f) for (let i = 0; i < 5; i++) { const p = this.add.image(x + (Math.random() - 0.5) * 24, y + 10, 'a', f).setDepth(99998).setScale(0.6); this.tweens.add({ targets: p, x: p.x + (Math.random() - 0.5) * 40, y: p.y - 20 - Math.random() * 14, duration: 260, ease: 'Quad.easeOut', yoyo: true, onComplete: () => p.destroy() }); }
   }
