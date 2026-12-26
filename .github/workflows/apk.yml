@@ -1,0 +1,49 @@
+name: APK
+
+on:
+  push:
+    branches: ['versao/**', main]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Montar o APK de teste
+        working-directory: android
+        run: |
+          export VERSAO_CODIGO=${{ github.run_number }}
+          export VERSAO_NOME=$(node -p "require('../package.json').version")
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          mv app/build/outputs/apk/debug/app-debug.apk "../magnata-das-fazendas-$VERSAO_NOME.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: '*.apk', retention-days: 14 }
+      - name: Publicar a versao
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" *.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" *.apk --title "Magnata das Fazendas ${GITHUB_REF_NAME#v} (teste)" --notes-file "notas/${GITHUB_REF_NAME#v}.md" --verify-tag
+          fi

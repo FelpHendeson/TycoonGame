@@ -1,0 +1,7 @@
+{
+  "appId": "com.felpzone.magnatadasfazendas",
+  "appName": "Magnata das Fazendas",
+  "webDir": "dist",
+  "backgroundColor": "#2c5420",
+  "android": { "allowMixedContent": false }
+}
