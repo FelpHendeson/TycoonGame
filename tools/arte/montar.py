@@ -1,9 +1,9 @@
 """Gera toda a arte do jogo em public/arte.
-Uso: python3 tools/arte/montar.py <pasta das imagens aprovadas>
+Uso: python3 tools/arte/montar.py (na raiz do repositorio; le as imagens de arte/)
 Junta recortes das imagens aprovadas, desenhos por codigo e a historia; empacota o que vai para o mapa em um atlas."""
 import sys, os, json, glob, subprocess, tempfile, shutil
 from PIL import Image
-FONTE = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/arte'
+FONTE = sys.argv[1] if len(sys.argv) > 1 else 'arte'
 AQUI = os.path.dirname(os.path.abspath(__file__)); SAI = 'public/arte'
 T = tempfile.mkdtemp(); py = [sys.executable]
 shutil.rmtree(SAI, ignore_errors=True); os.makedirs(SAI)
