@@ -10,17 +10,17 @@ export type Obra =
   | { ferramenta: 'construir'; tipo: TipoPredio; x: number; y: number } | { ferramenta: 'enfeitar'; tipo: TipoEnfeite; x: number; y: number }
   | { ferramenta: 'mover'; id: number; x: number; y: number } | { ferramenta: 'caminho' } | { ferramenta: 'quadra'; partes: 1 | 2 | 4 } | { ferramenta: 'apagar' } | { ferramenta: 'escolher' };
 interface Eventos {
-  mapa: []; mudou: []; aviso: [texto: string, tom: 'bom' | 'ruim' | 'nota']; festa: [titulo: string, texto: string]; selecionar: [M.Predio | null]; modo: []; obra: []; voou: [texto: string, x: number, y: number, icone?: string];
+  mapa: []; mudou: []; aviso: [texto: string, tom: 'bom' | 'ruim' | 'nota']; festa: [titulo: string, texto: string]; selecionar: [M.Predio | null]; modo: []; obra: []; posicao: []; voou: [texto: string, x: number, y: number, icone?: string];
   teiu: [boolean]; viagem: ['saiu' | 'voltou']; fala: [quem: string, texto: string, depois?: () => void]; visual: []; quadra: [number]; fim: [];
 }
 type Nome = keyof Eventos;
 class Jogo {
   e: Estado = novoJogo(); modo: 'fazendeiro' | 'gestor' = 'fazendeiro'; obra: Obra | null = null; controle = { x: 0, y: 0 }; pronto = false; parado = false;
-  teiuSolto = false; pilha: (() => void)[] = []; private ouvintes = new Map<Nome, ((...a: never[]) => void)[]>(); private resto = 0; private desdeSalvo = 0; private ultimoSalvo = 0;
+  teiuSolto = false; pilha: (() => void)[] = []; private ouvintes = new Map<Nome, ((...a: never[]) => void)[]>(); private resto = 0; private desdeSalvo = 0; private ultimoSalvo = 0; private achados = 0;
   on<K extends Nome>(n: K, f: (...a: Eventos[K]) => void) { const l = this.ouvintes.get(n) ?? []; l.push(f as never); this.ouvintes.set(n, l); }
   emit<K extends Nome>(n: K, ...a: Eventos[K]) { for (const f of this.ouvintes.get(n) ?? []) (f as unknown as (...x: Eventos[K]) => void)(...a); }
 
-  comecar(e: Estado) { this.e = e; R.mapaMudou(); volumes(e.opcoes.som, e.opcoes.musica); this.pronto = true; this.emit('mapa'); this.emit('visual'); this.emit('mudou'); }
+  comecar(e: Estado) { this.e = e; this.achados = e.objetos; R.mapaMudou(); volumes(e.opcoes.som, e.opcoes.musica); this.pronto = true; this.emit('mapa'); this.emit('visual'); this.emit('mudou'); }
   /** chamado a cada quadro; a simulacao anda de segundo em segundo */
   tique(ms: number) {
     if (!this.pronto || this.parado) return; this.resto += Math.min(ms, 2000); this.e.minutos[this.modo] += Math.min(ms, 2000) / 60000;
@@ -41,13 +41,13 @@ class Jogo {
   vibrar(ms: number) { if (this.e.opcoes.vibrar) navigator.vibrate?.(ms); }
   /** mostra a resposta de uma acao e devolve se deu certo */
   diz(r: R.Resposta, som: Parameters<typeof tocar>[0] = 'toque', falar = true) { if (r.ok) { tocar(som); if (r.texto && falar) this.emit('aviso', r.texto, 'bom'); } else { tocar('erro'); if (r.texto) this.emit('aviso', r.texto, 'ruim'); } this.emit('mudou'); return r.ok; }
-  mudouMapa() { R.mapaMudou(); this.emit('mapa'); this.emit('mudou'); }
+  mudouMapa() { if (this.e.objetos > this.achados) this.emit('festa', 'Achado no mato', `${OBJETOS[this.e.objetos - 1]}. Foi para o Diário.`); this.achados = this.e.objetos; R.mapaMudou(); this.emit('mapa'); this.emit('mudou'); }
   marca(d: string) { if (!this.e.dicas.includes(d)) this.e.dicas.push(d); }
 
   coletar(p: M.Predio) { const a: R.Aviso[] = [], r = R.coletar(this.e, p, a); if (!r) return false; tocar(p.tipo === 'granja' ? 'galinha' : 'coletar'); tocar('coletar'); this.vibrar(15); this.emit('voou', `+${r.n}`, p.x + p.w / 2, p.y, r.item); this.avisos(a); this.emit('mudou'); return true; }
   coletarTudo() { let n = 0; for (const p of this.e.predios) if (this.coletar(p)) n++; if (!n) this.emit('aviso', 'Nada pronto ainda. Dá tempo de um café.', 'nota'); }
   cuidar(p: M.Predio) { const r = R.cuidar(this.e, p); if (r.ok) { this.marca('cuidou'); this.emit('voou', '+10%', p.x + p.w / 2, p.y, p.tipo === 'granja' ? 'i-coracao' : 'i-regar'); } this.diz(r, p.tipo === 'granja' ? 'galinha' : 'regar', false); if (!r.ok) return; }
-  limpar(id: number) { const o = this.e.enfeites.find((x) => x.id === id); if (!o) return; const mato = ENFEITES[o.tipo].mato, r = R.limpar(this.e, id); tocar('limpar'); this.marca('limpou'); if (r?.achou != null) this.emit('festa', 'Achado no mato', `${OBJETOS[r.achou]}. Foi para o Diário.`); else if (!mato) this.emit('aviso', `Vendido por ${R.dinheiro(ENFEITES[o.tipo].custo / 2)}`, 'nota'); this.mudouMapa(); }
+  limpar(id: number) { const o = this.e.enfeites.find((x) => x.id === id); if (!o) return; const mato = ENFEITES[o.tipo].mato, r = R.limpar(this.e, id); tocar('limpar'); this.marca('limpou'); if (r && !mato) this.emit('aviso', `Vendido por ${R.dinheiro(ENFEITES[o.tipo].custo / 2)}`, 'nota'); this.mudouMapa(); }
   trocarModo(m = this.modo === 'gestor' ? 'fazendeiro' as const : 'gestor' as const) { if (m === this.modo) return; this.modo = m; tocar('toque'); this.marca(m); this.controle.x = this.controle.y = 0; if (m === 'fazendeiro' && this.obra) this.sairObra(); this.emit('modo'); }
 
   // ---------- obra ----------
@@ -59,11 +59,11 @@ class Jogo {
     const o = this.obra; if (!o) return;
     if (o.ferramenta === 'construir') { const n = this.e.proximo; if (this.diz(R.construir(this.e, o.tipo, o.x, o.y), 'construir')) { const c = PREDIOS[o.tipo].custo; this.pilha.push(() => R.desconstruir(this.e, n, c)); this.obra = { ferramenta: 'escolher' }; this.mudouMapa(); this.emit('obra'); } }
     else if (o.ferramenta === 'enfeitar') { const n = this.e.proximo; if (this.diz(R.enfeitar(this.e, o.tipo, o.x, o.y), 'construir')) { const c = ENFEITES[o.tipo].custo; this.pilha.push(() => { this.e.enfeites = this.e.enfeites.filter((x) => x.id !== n); this.e.dinheiro += c; }); o.x += o.x < 118 ? ENFEITES[o.tipo].w : 0; this.mudouMapa(); this.emit('obra'); } }
-    else if (o.ferramenta === 'mover') { const p = this.peca(o.id)!, a = { x: p.x, y: p.y }; if (this.diz(R.mover(this.e, p, o.x, o.y), 'construir')) { this.pilha.push(() => { p.x = a.x; p.y = a.y; }); this.obra = { ferramenta: 'escolher' }; this.mudouMapa(); this.emit('obra'); } }
+    else if (o.ferramenta === 'mover') { const p = this.peca(o.id)!, a = { x: p.x, y: p.y }, antes = R.ligadosDe(this.e).has(o.id); if (this.diz(R.mover(this.e, p, o.x, o.y), 'construir')) { this.pilha.push(() => { p.x = a.x; p.y = a.y; }); this.obra = { ferramenta: 'escolher' }; this.mudouMapa(); this.emit('obra'); if (antes && !R.ligadosDe(this.e).has(o.id) && 'tipo' in p && p.tipo !== 'casa') this.emit('aviso', `${PREDIOS[(p as M.Predio).tipo].nome} ficou sem caminho até a porteira. Use Caminho, ou toque nela e escolha Ligar.`, 'ruim'); } }
   }
   mexerCaminhos(blocos: number[], poe: boolean) {
     const mudou = blocos.filter((b) => this.e.caminhos.has(b) !== poe && (!poe || M.livreParaCaminho(this.e, b % M.TAM, Math.floor(b / M.TAM)))); if (!mudou.length) { tocar('erro'); return 0; }
-    const antes = M.ligados(this.e); mudou.forEach((b) => (poe ? this.e.caminhos.add(b) : this.e.caminhos.delete(b))); this.pilha.push(() => mudou.forEach((b) => (poe ? this.e.caminhos.delete(b) : this.e.caminhos.add(b)))); if (this.pilha.length > 10) this.pilha.shift();
+    const antes = M.ligados(this.e); if (poe) mudou.forEach((b) => R.abrirEspaco(this.e, { x: b % M.TAM, y: Math.floor(b / M.TAM), w: 1, h: 1 })); mudou.forEach((b) => (poe ? this.e.caminhos.add(b) : this.e.caminhos.delete(b))); this.pilha.push(() => mudou.forEach((b) => (poe ? this.e.caminhos.delete(b) : this.e.caminhos.add(b)))); if (this.pilha.length > 10) this.pilha.shift();
     const depois = M.ligados(this.e), caiu = this.e.predios.filter((p) => antes.has(p.id) && !depois.has(p.id) && p.tipo !== 'casa'); tocar('caminho');
     if (caiu.length) this.emit('aviso', `Sem caminho até a porteira: ${caiu.map((p) => PREDIOS[p.tipo].nome).join(', ')}. Nada se perde. Use Desfazer se foi sem querer.`, 'ruim'); this.mudouMapa(); this.emit('obra'); return mudou.length;
   }

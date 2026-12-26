@@ -31,14 +31,16 @@ const PRODUZ: TipoPredio[] = ['granja', 'criacao', 'horta', 'milharal'];
 export const estagio = (tipo: TipoPredio, nivel: number) => (PRODUZ.includes(tipo) && nivel >= 4 ? 2 : 1);
 export const tamanho = (tipo: TipoPredio, nivel: number) => ({ w: estagio(tipo, nivel) === 2 ? 10 : 4, h: 4 });
 
-export type Motivo = 'fora' | 'caminho' | 'predio' | 'mato' | 'porteira';
+export type Motivo = 'fora' | 'caminho' | 'predio' | 'enfeite' | 'porteira';
+/** mato que esta no caminho de uma obra: sai junto com a construcao */
+export const matoEm = (t: Terreno, r: Ret, ignora?: number) => t.enfeites.filter((e) => e.id !== ignora && ENFEITES[e.tipo].mato && cruza(e, r));
 /** null quando cabe */
 export function porqueNaoCabe(t: Terreno, r: Ret, ignora?: number): Motivo | null {
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (!meu(t, x, y)) return 'fora';
   if (cruza(r, { x: PORTEIRA.x, y: PORTEIRA.y - 1, w: 2, h: 2 })) return 'porteira';
   if (t.predios.some((p) => p.id !== ignora && cruza(p, r))) return 'predio';
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (t.caminhos.has(idx(x, y))) return 'caminho';
-  if (t.enfeites.some((e) => e.id !== ignora && cruza(e, r))) return 'mato';
+  if (t.enfeites.some((e) => e.id !== ignora && !ENFEITES[e.tipo].mato && cruza(e, r))) return 'enfeite';
   return null;
 }
 /** onde o predio fica se crescer: para a direita, senao para a esquerda */
@@ -69,7 +71,7 @@ export function encosta(r: Ret, blocos: Set<number>) {
 export const ligados = (t: Terreno) => { const r = rede(t); return new Set(t.predios.filter((p) => encosta(p, r)).map((p) => p.id)); };
 
 export const livreParaCaminho = (t: Terreno, x: number, y: number) =>
-  meu(t, x, y) && !t.predios.some((p) => cruza(p, { x, y, w: 1, h: 1 })) && !t.enfeites.some((e) => cruza(e, { x, y, w: 1, h: 1 }));
+  meu(t, x, y) && !t.predios.some((p) => cruza(p, { x, y, w: 1, h: 1 })) && !t.enfeites.some((e) => !ENFEITES[e.tipo].mato && cruza(e, { x, y, w: 1, h: 1 }));
 /** reta de 2 blocos de largura entre dois pontos, no eixo mais comprido */
 export function reta(ax: number, ay: number, bx: number, by: number): number[] {
   const r: number[] = [], deitada = Math.abs(bx - ax) >= Math.abs(by - ay);

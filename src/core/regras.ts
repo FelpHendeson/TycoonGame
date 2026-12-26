@@ -1,7 +1,7 @@
 /** Simulacao e acoes. Nada aqui sabe de tela: recebe o estado, muda e devolve o que aconteceu. */
 import { AVES, CASA_OBRA2, CLIENTES, COMBUSTIVEL, CONQUISTAS, CUSTO_PAIOL, DEFESAS, ENCOMENDAS, ENFEITES, ENTREGA_MIN, ESPIGAS_POR_SACO, EXPANSOES, FALAS_EQUIPE, FRETE, INSUMOS, ITENS, MOVEIS, NIVEL_MAX, NOMES_EQUIPE, PACOTES, PREDIOS, REMEDIO_LAGARTA, RENDE, XP_NIVEL, ZULEIDE_VOLTA_MIN, type Cliente, type Insumo, type Item, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
 import { VISUAL_PADRAO, novoEnfeite, novoPredio, prodNova, type Estado, type Estoque, type Fase, type Funcionario, type Lote } from './estado';
-import { distQuadras, ligados, lugarParaCrescer, nascerMato, porqueNaoCabe, quadraDe, sorteio, vizinhasAVenda, type Predio } from './mapa';
+import { distQuadras, ligados, lugarParaCrescer, matoEm, nascerMato, porqueNaoCabe, quadraDe, sorteio, vizinhasAVenda, type Predio, type Ret } from './mapa';
 
 const H = 3600e3, MIN = 60e3;
 export type Aviso = { tipo: 'nivel' | 'conquista' | 'praga' | 'teiu' | 'chegou' | 'viagem' | 'ninhada' | 'pedir' | 'acabou' | 'cresceu'; texto: string; n?: number };
@@ -234,20 +234,22 @@ export function recusar(e: Estado, i: number) { e.encomendas = e.encomendas.filt
 export function construir(e: Estado, tipo: TipoPredio, x: number, y: number): Resposta {
   const d = PREDIOS[tipo]; if (predio(e, tipo)) return nao('Você já tem este prédio.'); if (e.nivel < d.nivel) return nao(`Libera no nível ${d.nivel}`); if (e.dinheiro < d.custo) return falta(e, d.custo);
   const p = novoPredio(e, tipo, x, y); if (porqueNaoCabe(e, p)) return nao('Não cabe aqui.');
-  e.dinheiro -= d.custo; e.predios.push(p); if (d.insumo) e.prod[p.id] = prodNova(tipo); if (d.insumo === 'semente') e.insumos.semente += 5; mapaMudou(); return sim(`${d.nome} no lugar.`);
+  e.dinheiro -= d.custo; abrirEspaco(e, p); e.predios.push(p); if (d.insumo) e.prod[p.id] = prodNova(tipo); if (d.insumo === 'semente') e.insumos.semente += 5; mapaMudou(); return sim(`${d.nome} no lugar.`);
 }
 export function desconstruir(e: Estado, id: number, devolve: number) { e.predios = e.predios.filter((p) => p.id !== id); delete e.prod[id]; e.dinheiro += devolve; mapaMudou(); }
 export function enfeitar(e: Estado, tipo: TipoEnfeite, x: number, y: number): Resposta {
   const d = ENFEITES[tipo]; if (e.dinheiro < d.custo) return falta(e, d.custo); const o = novoEnfeite(e, tipo, x, y); if (porqueNaoCabe(e, o)) return nao('Não cabe aqui.');
-  e.dinheiro -= d.custo; e.enfeites.push(o); return sim();
+  e.dinheiro -= d.custo; abrirEspaco(e, o); e.enfeites.push(o); return sim();
 }
+/** mato no lugar da obra sai junto, sem o jogador precisar limpar antes */
+export function abrirEspaco(e: Estado, r: Ret, ignora?: number) { for (const o of matoEm(e, r, ignora)) limpar(e, o.id); }
 /** tira mato ou enfeite; de vez em quando aparece um objeto antigo */
 export function limpar(e: Estado, id: number): { achou: number | null } | null {
   const o = e.enfeites.find((x) => x.id === id); if (!o) return null; e.enfeites = e.enfeites.filter((x) => x.id !== id);
   if (!ENFEITES[o.tipo].mato) { e.dinheiro += Math.round(ENFEITES[o.tipo].custo / 2); return { achou: null }; }
   e.limpezas++; if (e.limpezas % 5 === 2 && e.objetos < 10) { e.objetos++; return { achou: e.objetos - 1 }; } return { achou: null };
 }
-export function mover(e: Estado, o: { id: number; x: number; y: number; w: number; h: number }, x: number, y: number): Resposta { if (porqueNaoCabe(e, { ...o, x, y }, o.id)) return nao('Não cabe aqui.'); o.x = x; o.y = y; mapaMudou(); return sim(); }
+export function mover(e: Estado, o: { id: number; x: number; y: number; w: number; h: number }, x: number, y: number): Resposta { if (porqueNaoCabe(e, { ...o, x, y }, o.id)) return nao('Não cabe aqui.'); abrirEspaco(e, { x, y, w: o.w, h: o.h }, o.id); o.x = x; o.y = y; mapaMudou(); return sim(); }
 export function travaMelhoria(e: Estado, p: Predio): string | null {
   if (p.nivel >= PREDIOS[p.tipo].max || (p.tipo === 'casa' && e.casa >= 2)) return 'No máximo desta versão';
   if (p.tipo === 'casa' && e.nivel < CASA_OBRA2.nivel) return `Libera no nível ${CASA_OBRA2.nivel}`;
@@ -257,7 +259,7 @@ export function travaMelhoria(e: Estado, p: Predio): string | null {
 }
 export function melhorar(e: Estado, p: Predio, avisos: Aviso[]): Resposta {
   const t = travaMelhoria(e, p); if (t) return nao(t); const c = custoMelhoria(p); if (e.dinheiro < c) return falta(e, c);
-  const r = lugarParaCrescer(e, p, p.nivel + 1)!; e.dinheiro -= c; p.nivel++; const cresceu = r.w !== p.w; Object.assign(p, r); if (p.tipo === 'casa') { e.casa = 2; conferir(e, avisos); } mapaMudou();
+  const r = lugarParaCrescer(e, p, p.nivel + 1)!; e.dinheiro -= c; abrirEspaco(e, r); p.nivel++; const cresceu = r.w !== p.w; Object.assign(p, r); if (p.tipo === 'casa') { e.casa = 2; conferir(e, avisos); } mapaMudou();
   if (cresceu) avisos.push({ tipo: 'cresceu', texto: `${PREDIOS[p.tipo].nome}: agora no estágio 2!`, n: p.id }); return sim(`${PREDIOS[p.tipo].nome} no nível ${p.nivel}`);
 }
 export const proximaExpansao = (e: Estado) => EXPANSOES[e.quadras.length - 1];

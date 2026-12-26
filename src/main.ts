@@ -5,6 +5,7 @@ import '@fontsource/baloo-2/latin-600.css'; import '@fontsource/baloo-2/latin-80
 import '@fontsource/nunito/latin-600.css'; import '@fontsource/nunito/latin-800.css';
 import './ui/estilo.css';
 import { jogo } from './jogo';
+import { carregarGente } from './theme/personagem';
 import { voltar } from './core/regras';
 import { Fazenda } from './mundo/Fazenda';
 import { carregar } from './platform/guardar';
@@ -13,7 +14,8 @@ import { entrar, iniciarUI, recuar, telaInicial } from './ui/ui';
 
 const dpr = () => Math.min(3, window.devicePixelRatio || 1), medida = () => ({ w: Math.max(1, Math.round(innerWidth * dpr())), h: Math.max(1, Math.round(innerHeight * dpr())) });
 const { w, h } = medida(), cena = new Fazenda();
-const phaser = new Phaser.Game({ type: Phaser.AUTO, parent: 'jogo', width: w, height: h, pixelArt: true, roundPixels: true, backgroundColor: '#2c5420', scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr() }, input: { activePointers: 3 }, audio: { noAudio: true }, scene: cena, banner: false });
+await carregarGente();
+const phaser = new Phaser.Game({ type: Phaser.AUTO, parent: 'jogo', width: w, height: h, pixelArt: true, roundPixels: true, backgroundColor: '#2c5420', scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr() }, input: { mouse: false, touch: false, keyboard: false }, audio: { noAudio: true }, scene: cena, banner: false });
 const ajusta = () => { const m = medida(); phaser.scale.setZoom(1 / dpr()); phaser.scale.resize(m.w, m.h); }; addEventListener('resize', ajusta); addEventListener('orientationchange', () => setTimeout(ajusta, 250));
 
 iniciarUI(cena);

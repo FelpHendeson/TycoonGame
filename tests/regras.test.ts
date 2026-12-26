@@ -21,6 +21,10 @@ describe('mapa', () => {
     e.enfeites = []; const p = novoPredio(e, 'horta', 52, 99); expect(M.porqueNaoCabe(e, p)).toBeNull(); e.predios.push(p);
     const c = M.caminhoAte(e, p)!; expect(c.length).toBeGreaterThan(0); c.forEach((b) => { expect(M.livreParaCaminho(e, b % 122, Math.floor(b / 122))).toBe(true); e.caminhos.add(b); }); expect(M.ligados(e).has(p.id)).toBe(true);
   });
+  test('obra em cima de mato limpa o mato; enfeite comprado continua barrando', () => {
+    const p = granja(), m = e.enfeites.find((o) => o.tipo === 'arbusto-0')!; e.enfeites = [{ ...m, x: 70, y: 112 }]; expect(R.mover(e, p, 69, 111).ok).toBe(true); expect([p.x, p.y, e.enfeites.length]).toEqual([69, 111, 0]);
+    e.enfeites = [{ ...m, tipo: 'ipe', x: 53, y: 113, w: 2, h: 1 }]; expect(R.mover(e, p, 51, 111).ok).toBe(false); expect(p.x).toBe(69);
+  });
   test('nao constroi fora, em cima de caminho nem na porteira', () => { const t = (x: number, y: number) => M.porqueNaoCabe(e, { x, y, w: 4, h: 4 }); expect(t(40, 110)).toBe('fora'); expect(t(59, 112)).not.toBeNull(); expect(t(60, 118)).toBe('porteira'); });
   test('marcar e dividir a quadra bate com as ruas', () => { expect(M.ruasDaQuadra(M.QUADRA_INICIAL, 1).length).toBe(26 * 26 - 22 * 22); const r = M.ruasDaQuadra(M.QUADRA_INICIAL, 4); expect(r).toContain(M.idx(60, 100)); expect(26 * 26 - r.length).toBe(400); });
   test('quadras: tres expansoes vizinhas', () => { e.nivel = 6; e.dinheiro = 1e6; expect(R.comprarQuadra(e, 0).ok).toBe(false); for (let i = 0; i < 3; i++) expect(R.comprarQuadra(e, M.vizinhasAVenda(e)[0]).ok).toBe(true); expect(e.quadras.length).toBe(4); expect(e.dinheiro).toBe(1e6 - EXPANSOES.reduce((a, b) => a + b.custo, 0)); expect(R.comprarQuadra(e, M.vizinhasAVenda(e)[0]).ok).toBe(false); });

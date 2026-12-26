@@ -10,6 +10,7 @@ shutil.rmtree(SAI, ignore_errors=True); os.makedirs(SAI)
 subprocess.run(py + [f'{AQUI}/desenhar.py', T], check=True)
 subprocess.run(py + [f'{AQUI}/recortar.py', FONTE, T], check=True)
 subprocess.run(py + [f'{AQUI}/historia.py', T, FONTE, SAI], check=True)
+subprocess.run(py + [f'{AQUI}/gente.py'], check=True)
 subprocess.run(py + [f'{AQUI}/icone.py', T], check=True)
 pecas, W, x, y, h, quadros = [], 512, 1, 1, 0, {}
 for f in sorted(glob.glob(f'{T}/*.png')):

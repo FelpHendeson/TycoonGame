@@ -6,8 +6,9 @@ import { ENFEITES, ITENS, PREDIOS } from '../data/catalogo';
 import { ANSELMO, folha, JUSSARA, QH, QW } from '../theme/personagem';
 import { tocar } from '../platform/som';
 import type { Aparencia } from '../core/estado';
+import { gestos, type Ponto } from './gestos';
 
-const B = 16, MARGEM = 12, LADO = M.TAM + MARGEM * 2, FOLGA = 6;
+const B = 16, MARGEM = 20, LADO = M.TAM + MARGEM * 2, FOLGA = 16;
 type Img = Phaser.GameObjects.Image; type Spr = Phaser.GameObjects.Sprite;
 interface Bicho { s: Spr; area: M.Ret; vx: number; vy: number; troca: number; v: number }
 interface Boneco { s: Spr; chave: string; area?: M.Ret; vx: number; vy: number; troca: number }
@@ -16,11 +17,12 @@ export interface Perto { icone: string; rotulo: string; faz: () => void; ver?: (
 const mistura = (x: number, y: number) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 997;
 
 export class Fazenda extends Phaser.Scene {
-  private chao!: Phaser.Tilemaps.TilemapLayer; private grade!: Phaser.GameObjects.Graphics; private fantasma!: Phaser.GameObjects.Graphics; private fantasmaImg!: Img;
+  private chao!: Phaser.Tilemaps.TilemapLayer; private grade!: Phaser.GameObjects.Graphics; private fantasma!: Phaser.GameObjects.Graphics; private fantasmaImg!: Img; private mudas: Img[] = []; private escondido = -1;
   private vistas = new Map<number, Vista>(); private enfeites = new Map<number, Img>(); private floresta: Img[] = []; private placas: { q: number; i: Img }[] = []; private solidos: M.Ret[] = [];
   jogador!: Boneco; private jussara!: Boneco; private anselmo!: Boneco; private equipe = new Map<number, Boneco>(); private cachorro: Bicho | null = null; private caminhonete!: Img; private viajando = false;
-  private teiu: { s: Spr; foge: boolean; pronto: boolean; cao: boolean } | null = null; private lagartas: Img[] = []; private zoomGestor = 1; private toque: { x: number; y: number; t: number; cx: number; cy: number; mexeu: boolean; tipo: 'livre' | 'varrer' | 'obra' | 'caminho'; bloco?: { x: number; y: number }; off?: { x: number; y: number } } | null = null;
-  private pinca = 0; private previa: number[] = []; private relogio = 0; private passos = 0; perto: Perto | null = null;
+  private teiu: { s: Spr; foge: boolean; pronto: boolean; cao: boolean } | null = null; private lagartas: Img[] = []; private zoom = { gestor: 1, fazendeiro: 2 }; private solta = false; private embalo = { x: 0, y: 0 };
+  private toque: { x: number; y: number; cx: number; cy: number; ux: number; uy: number; ut: number; tipo: 'camera' | 'obra' | 'caminho'; bloco?: { x: number; y: number }; off?: { x: number; y: number }; agora: Ponto } | null = null;
+  private previa: number[] = []; private relogio = 0; private passos = 0; perto: Perto | null = null;
   constructor() { super('Fazenda'); }
 
   preload() { this.load.atlas('a', 'arte/atlas.png', 'arte/atlas.json'); this.load.image('chao', 'arte/chao.png'); }
@@ -30,10 +32,9 @@ export class Fazenda extends Phaser.Scene {
     this.grade = this.add.graphics().setDepth(-5); this.fantasma = this.add.graphics().setDepth(99990); this.fantasmaImg = this.img(0, 0, 'coop-1').setAlpha(0.75).setVisible(false).setDepth(99991);
     for (const [k, f] of [['teiu', 6], ['cachorro', 8]] as const) this.anims.create({ key: k, frames: [{ key: 'a', frame: k + '-0' }, { key: 'a', frame: k + '-1' }], frameRate: f, repeat: -1 });
     this.jogador = this.boneco('jogador', jogo.e.visual, 61, 113); this.jussara = this.boneco('jussara', JUSSARA, 59, 114.6); this.anselmo = this.boneco('anselmo', ANSELMO, 66.5, 107.5);
-    this.caminhonete = this.img(0, 0, 'caminhonete-lado-0'); this.input.addPointer(2);
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.desce, this); this.input.on(Phaser.Input.Events.POINTER_MOVE, this.move, this); this.input.on(Phaser.Input.Events.POINTER_UP, this.sobe, this); this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.sobe, this);
-    this.input.on(Phaser.Input.Events.POINTER_WHEEL, (_p: unknown, _o: unknown, _x: number, dy: number) => { if (jogo.modo === 'gestor') this.mudaZoom(dy > 0 ? -1 : 1); });
-    jogo.on('mapa', () => this.mapa()); jogo.on('modo', () => this.modo()); jogo.on('obra', () => this.obra()); jogo.on('visual', () => this.visual()); jogo.on('mudou', () => this.atualizar());
+    this.caminhonete = this.img(0, 0, 'caminhonete-lado-0');
+    gestos(this.game.canvas, { desce: (p) => this.desce(p), arrasta: (p) => this.arrasta(p), solta: (p, m) => this.soltar(p, m), segura: (p) => this.segura(p), cancela: () => { this.toque = null; this.previa = []; this.obra(); }, dois: (c, d, k) => this.doisDedos(c, d, k), roda: (p, d) => { if (!jogo.parado) this.mudaZoom(d > 0 ? -1 : 1, p); } });
+    jogo.on('mapa', () => this.mapa()); jogo.on('modo', () => { this.solta = false; this.modo(); }); jogo.on('obra', () => this.obra()); jogo.on('visual', () => this.visual()); jogo.on('mudou', () => this.atualizar());
     jogo.on('voou', (x, bx, by, i) => this.voar(x, bx * B, by * B, i)); jogo.on('teiu', () => this.chegaTeiu()); jogo.on('viagem', (v) => (v === 'saiu' ? this.sair() : this.voltar()));
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.modo()); this.mapa(); this.visual(); this.modo(); this.cameras.main.centerOn(61 * B, 111 * B);
   }
@@ -145,7 +146,8 @@ export class Fazenda extends Phaser.Scene {
     if (this.cachorro && !this.teiu?.cao) { const c = this.cachorro; this.passeia(c, c.v, dt); c.s.setFlipX(c.vx < 0).setDepth(c.s.y); if (c.vx) c.s.play('cachorro', true); else c.s.stop(); }
     const pulo = Math.sin(t / 260) * 1.5; for (const v2 of this.vistas.values()) if (v2.tipoBalao) { v2.balao.setDisplayOrigin(12, 26 + (e.opcoes.calmo ? 0 : pulo)); v2.icone.setDisplayOrigin(v2.icone.width / 2, v2.icone.height / 2 + 10 + (e.opcoes.calmo ? 0 : pulo)); }
     if (this.teiu) this.andaTeiu(dt); if ((this.relogio += dt) > 0.12) { this.relogio = 0; this.acharPerto(); }
-    if (jogo.modo === 'fazendeiro') { const c = this.cameras.main, a = 1 - Math.exp(-dt * 7), al = c.getScroll(s.x, s.y - 12); c.scrollX += (al.x - c.scrollX) * a; c.scrollY += (al.y - c.scrollY) * a; }
+    this.andaCamera(dt); if (m > 0.05) this.solta = false;
+    if (jogo.modo === 'fazendeiro' && !this.solta) { const c = this.cameras.main, a = 1 - Math.exp(-dt * 7), al = c.getScroll(s.x, s.y - 12); c.scrollX += (al.x - c.scrollX) * a; c.scrollY += (al.y - c.scrollY) * a; }
   }
 
   // ---------- modo fazendeiro: o que da para fazer aqui ----------
@@ -169,62 +171,91 @@ export class Fazenda extends Phaser.Scene {
   private cataUma(em?: Img) { const l = em ?? this.lagartas[0]; if (!l) return; this.lagartas = this.lagartas.filter((x) => x !== l); l.destroy(); tocar('limpar'); if (!this.lagartas.length) { jogo.diz(R.tirarLagartas(jogo.e, false), 'coletar'); } }
 
   // ---------- camera e toques ----------
-  private zooms() { const h = this.scale.height, a = Math.max(1, Math.round(h / 440)), b = Math.max(a + 1, Math.round(h / 280)), c = Math.max(b + 1, Math.round(h / 180)); return [a, b, c]; }
+  /** passos de zoom inteiros. No mais longe ainda sobra mapa para os lados, para a camera sempre andar */
+  private zooms() { const h = this.scale.height, a = Math.max(1, Math.round(h / 440), Math.ceil(this.scale.width / (this.limites().w * B * 0.78))), b = Math.max(a + 1, Math.round(h / 280)), c = Math.max(b + 1, Math.round(h / 190)); return [a, b, c, c + Math.max(1, Math.round(c / 3))]; }
   private modo() {
-    const z = this.zooms(), c = this.cameras.main, b = this.limites(), g = jogo.modo === 'gestor', meio = c.midPoint, px = meio.x, py = meio.y; c.setZoom(g ? z[this.zoomGestor] : z[2]); this.jogador?.s.setVisible(true);
-    c.setBounds(b.x * B, b.y * B, b.w * B, b.h * B); if (g) c.centerOn(px, py);
+    const c = this.cameras.main, b = this.limites(), g = jogo.modo === 'gestor', meio = c.midPoint, px = meio.x, py = meio.y; c.setZoom(this.zooms()[this.zoom[jogo.modo]]); this.embalo.x = this.embalo.y = 0;
+    c.setBounds(b.x * B, b.y * B, b.w * B, b.h * B); if (g || this.solta) c.centerOn(px, py);
   }
-  private mudaZoom(d: number) { const n = Math.max(0, Math.min(2, this.zoomGestor + d)); if (n === this.zoomGestor) return; this.zoomGestor = n; this.modo(); }
-  private noMundo(p: Phaser.Input.Pointer) { return this.cameras.main.getWorldPoint(p.x, p.y); }
-  private predioEm(x: number, y: number) { const l = jogo.e.predios.filter((p) => x >= p.x * B && x < (p.x + p.w) * B && y >= p.y * B - 10 && y < (p.y + p.h) * B); return l.sort((a, b) => b.y - a.y)[0] ?? null; }
+  /** muda o zoom sem tirar do lugar o ponto que esta debaixo dos dedos */
+  private mudaZoom(d: number, em?: Ponto) {
+    const n = Phaser.Math.Clamp(this.zoom[jogo.modo] + d, 0, 3); if (n === this.zoom[jogo.modo]) return; const c = this.cameras.main, p = em ?? { x: c.width / 2, y: c.height / 2 }, w = this.noMundo(p); this.zoom[jogo.modo] = n; this.modo();
+    c.setScroll(w.x - c.width / 2 - (p.x - c.width / 2) / c.zoom, w.y - c.height / 2 - (p.y - c.height / 2) / c.zoom); this.prende(); if (jogo.modo === 'fazendeiro' && em) this.solta = true;
+  }
+  /** conta feita na hora, porque a matriz da camera do Phaser so muda no quadro seguinte */
+  private noMundo(p: Ponto) { const c = this.cameras.main, x = c.clampX(c.scrollX), y = c.clampY(c.scrollY); return { x: x + c.width / 2 + (p.x - c.width / 2) / c.zoom, y: y + c.height / 2 + (p.y - c.height / 2) / c.zoom }; }
+  private prende() { const c = this.cameras.main; c.scrollX = c.clampX(c.scrollX); c.scrollY = c.clampY(c.scrollY); }
+  private predioEm(x: number, y: number) { const l = jogo.e.predios.filter((p) => x >= p.x * B - 3 && x < (p.x + p.w) * B + 3 && y >= p.y * B - 10 && y < (p.y + p.h) * B + 2); return l.sort((a, b) => b.y - a.y)[0] ?? null; }
+  private enfeiteEm(x: number, y: number) { return jogo.e.enfeites.filter((o) => Math.abs((o.x + o.w / 2) * B - x) < Math.max(10, o.w * 8) && y < (o.y + o.h) * B + 4 && y > (o.y + o.h) * B - (o.tipo.startsWith('arv') || o.w > 1 ? 40 : 18)).sort((a, b) => b.y - a.y)[0]; }
   private pronto(p: M.Predio) { return (jogo.e.prod[p.id]?.guardado ?? 0) >= 1; }
-  private desce(p: Phaser.Input.Pointer) {
-    if (jogo.parado) return; const w = this.noMundo(p), c = this.cameras.main, o = jogo.obra; if (this.input.pointer1.isDown && this.input.pointer2.isDown) { this.toque = null; this.previa = []; this.obra(); return; }
-    this.toque = { x: p.x, y: p.y, t: this.time.now, cx: c.scrollX, cy: c.scrollY, mexeu: false, tipo: 'livre' };
-    if (o) { const bx = Math.floor(w.x / B), by = Math.floor(w.y / B); if (o.ferramenta === 'caminho' || o.ferramenta === 'apagar') { this.toque.tipo = 'caminho'; this.toque.bloco = { x: bx, y: by }; } else { const r = jogo.retObra(); if (r && bx >= r.x - 1 && by >= r.y - 1 && bx <= r.x + r.w && by <= r.y + r.h && 'x' in o) { this.toque.tipo = 'obra'; this.toque.off = { x: bx - o.x, y: by - o.y }; } } }
-    else if (jogo.modo === 'gestor') { const a = this.predioEm(w.x, w.y); if (a && this.pronto(a) && !jogo.e.prod[a.id].praga) this.toque.tipo = 'varrer'; }
+
+  private desce(p: Ponto) {
+    this.embalo.x = this.embalo.y = 0; if (jogo.parado) return; this.prende(); const w = this.noMundo(p), c = this.cameras.main, o = jogo.obra, bx = Math.floor(w.x / B), by = Math.floor(w.y / B);
+    const t = this.toque = { x: p.x, y: p.y, cx: c.scrollX, cy: c.scrollY, ux: p.x, uy: p.y, ut: this.time.now, tipo: 'camera' as const, agora: p } as NonNullable<Fazenda['toque']>; if (!o) return;
+    if (o.ferramenta === 'caminho' || o.ferramenta === 'apagar') { t.tipo = 'caminho'; t.bloco = { x: bx, y: by }; return; }
+    const r = jogo.retObra(); if (r && 'x' in o && bx >= r.x - 1 && by >= r.y - 1 && bx <= r.x + r.w && by <= r.y + r.h) { t.tipo = 'obra'; t.off = { x: bx - o.x, y: by - o.y }; }
   }
-  private move(p: Phaser.Input.Pointer) {
-    const { pointer1: a, pointer2: b } = this.input; if (a.isDown && b.isDown) { const d = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y); if (!this.pinca) this.pinca = d; else if (jogo.modo === 'gestor' && (d > this.pinca * 1.35 || d < this.pinca / 1.35)) { this.mudaZoom(d > this.pinca ? 1 : -1); this.pinca = d; } return; }
-    const q = this.toque; if (!q || !p.isDown) return; const c = this.cameras.main, dx = p.x - q.x, dy = p.y - q.y; if (Math.hypot(dx, dy) > 9 * (window.devicePixelRatio || 1)) q.mexeu = true; const w = this.noMundo(p), bx = Math.floor(w.x / B), by = Math.floor(w.y / B), o = jogo.obra;
-    if (q.tipo === 'caminho' && o) { this.previa = o.ferramenta === 'apagar' && !q.mexeu ? [] : M.reta(q.bloco!.x, q.bloco!.y, bx, by); this.obra(); }
-    else if (q.tipo === 'obra' && o && 'x' in o) { const nx = Phaser.Math.Clamp(bx - q.off!.x, 0, M.TAM - 1), ny = Phaser.Math.Clamp(by - q.off!.y, 0, M.TAM - 1); if (nx !== o.x || ny !== o.y) { o.x = nx; o.y = ny; this.obra(); jogo.emit('mudou'); } }
-    else if (q.tipo === 'varrer') { if (q.mexeu) { const k = this.predioEm(w.x, w.y); if (k && this.pronto(k)) jogo.coletar(k); } }
-    else if (jogo.modo === 'gestor' && q.mexeu) c.setScroll(q.cx - dx / c.zoom, q.cy - dy / c.zoom);
+  /** pega uma construcao ou enfeite para mudar de lugar, ja preso ao dedo */
+  private pega(x: M.Predio | M.Enfeite, w: Ponto) { jogo.vibrar(20); this.zoom.gestor = this.zoom[jogo.modo]; jogo.entrarObra({ ferramenta: 'mover', id: x.id, x: x.x, y: x.y }); if (this.toque) { this.toque.tipo = 'obra'; this.toque.off = { x: Math.floor(w.x / B) - x.x, y: Math.floor(w.y / B) - x.y }; } }
+  private segura(p: Ponto) {
+    if (jogo.parado || !this.toque || this.toque.tipo !== 'camera' || (jogo.obra && jogo.obra.ferramenta !== 'escolher')) return; const w = this.noMundo(p), x = this.predioEm(w.x, w.y) ?? (jogo.obra || jogo.modo === 'gestor' ? this.enfeiteEm(w.x, w.y) : null); if (x) this.pega(x, w);
   }
-  private sobe(p: Phaser.Input.Pointer) {
-    if (!this.input.pointer1.isDown || !this.input.pointer2.isDown) this.pinca = 0; const q = this.toque; this.toque = null; if (!q || jogo.parado) return; const w = this.noMundo(p), bx = Math.floor(w.x / B), by = Math.floor(w.y / B), o = jogo.obra, dentro = this.predioEm(w.x, w.y), segurou = this.time.now - q.t > 450;
+  private arrasta(p: Ponto) {
+    const q = this.toque; if (!q || jogo.parado) return; q.agora = p; const c = this.cameras.main, w = this.noMundo(p), o = jogo.obra;
+    if (q.tipo === 'camera' && o?.ferramenta === 'escolher') { const a = this.noMundo(q), x = q.ut && q.ux === q.x && q.uy === q.y ? this.predioEm(a.x, a.y) : null; if (x) this.pega(x, a); }
+    if (q.tipo === 'caminho' && o) { this.previa = M.reta(q.bloco!.x, q.bloco!.y, Math.floor(w.x / B), Math.floor(w.y / B)); this.obra(); }
+    else if (q.tipo === 'obra') this.levaObra(p);
+    else {
+      c.setScroll(q.cx - (p.x - q.x) / c.zoom, q.cy - (p.y - q.y) / c.zoom); this.prende(); if (jogo.modo === 'fazendeiro') this.solta = true;
+      const dt = Math.max(1, this.time.now - q.ut); this.embalo.x = this.embalo.x * 0.6 + ((q.ux - p.x) / c.zoom / dt) * 400; this.embalo.y = this.embalo.y * 0.6 + ((q.uy - p.y) / c.zoom / dt) * 400;
+    }
+    q.ux = p.x; q.uy = p.y; q.ut = this.time.now;
+  }
+  private levaObra(p: Ponto) { const o = jogo.obra, q = this.toque; if (!o || !('x' in o) || !q?.off) return; const w = this.noMundo(p); this.poeObra(Math.floor(w.x / B) - q.off.x, Math.floor(w.y / B) - q.off.y); }
+  private poeObra(x: number, y: number) { const o = jogo.obra; if (!o || !('x' in o)) return; x = Phaser.Math.Clamp(x, 0, M.TAM - 1); y = Phaser.Math.Clamp(y, 0, M.TAM - 1); if (x === o.x && y === o.y) return; o.x = x; o.y = y; this.obra(); jogo.emit('posicao'); }
+  private doisDedos(c: Ponto, d: Ponto, abre: number) {
+    if (jogo.parado) return true; const k = this.cameras.main; k.setScroll(k.scrollX - d.x / k.zoom, k.scrollY - d.y / k.zoom); this.prende(); if (jogo.modo === 'fazendeiro') this.solta = true;
+    if (abre > 1.4 || abre < 1 / 1.4) { this.mudaZoom(abre > 1 ? 1 : -1, c); return true; } return false;
+  }
+  /** a cada quadro: embalo da camera, e a tela anda sozinha quando a construcao chega na beirada */
+  private andaCamera(dt: number) {
+    const c = this.cameras.main, q = this.toque;
+    if (q?.tipo === 'obra' || q?.tipo === 'caminho') { const bx = c.width * 0.1, by = c.height * 0.14, v = (n: number, t: number, b: number) => (n < b ? -(1 - n / b) : n > t - b ? 1 - (t - n) / b : 0), x = v(q.agora.x, c.width, bx), y = v(q.agora.y, c.height, by); if ((x || y) && Math.hypot(q.agora.x - q.x, q.agora.y - q.y) > 20) { c.scrollX += x * 150 * dt; c.scrollY += y * 150 * dt; this.prende(); if (q.tipo === 'obra') this.levaObra(q.agora); else this.arrasta(q.agora); } return; }
+    if (q || (!this.embalo.x && !this.embalo.y)) return; c.scrollX += this.embalo.x * dt; c.scrollY += this.embalo.y * dt; this.prende(); const f = Math.exp(-dt * 6); this.embalo.x *= f; this.embalo.y *= f; if (Math.hypot(this.embalo.x, this.embalo.y) < 4) this.embalo.x = this.embalo.y = 0;
+  }
+  private soltar(p: Ponto, mexeu: boolean) {
+    const q = this.toque; this.toque = null; if (!q || jogo.parado) return; if (mexeu && q.tipo === 'camera') { if (this.time.now - q.ut > 90 || jogo.e.opcoes.calmo) this.embalo.x = this.embalo.y = 0; return; }
+    const w = this.noMundo(p), bx = Math.floor(w.x / B), by = Math.floor(w.y / B), o = jogo.obra, dentro = this.predioEm(w.x, w.y);
     if (o) {
-      const enf = () => jogo.e.enfeites.filter((x) => Math.abs((x.x + x.w / 2) * B - w.x) < Math.max(10, x.w * 8) && w.y < (x.y + x.h) * B + 4 && w.y > (x.y + x.h) * B - (x.tipo.startsWith('arv') || x.w > 1 ? 40 : 18)).sort((a, b) => b.y - a.y)[0];
-      if (q.tipo === 'caminho') { const r = this.previa; this.previa = []; if (o.ferramenta === 'apagar' && !q.mexeu) { const x = enf(); if (x) jogo.limpar(x.id); else jogo.mexerCaminhos(M.reta(bx, by, bx, by), false); } else jogo.mexerCaminhos(r.length ? r : M.reta(bx, by, bx, by), o.ferramenta === 'caminho'); this.obra(); }
-      else if (!q.mexeu) {
-        if (o.ferramenta === 'quadra') { const k = M.quadraDe(bx, by); if (jogo.e.quadras.includes(k)) jogo.mexerCaminhos(M.ruasDaQuadra(k, o.partes), true); else jogo.emit('aviso', 'Essa quadra ainda não é sua.', 'ruim'); }
-        else if (o.ferramenta === 'escolher') { const x = dentro ?? enf(); if (x) { jogo.obra = { ferramenta: 'mover', id: x.id, x: x.x, y: x.y }; tocar('toque'); jogo.emit('obra'); } }
-        else if ('x' in o) { const r = jogo.retObra()!; o.x = Phaser.Math.Clamp(bx - Math.floor(r.w / 2), 0, M.TAM - 1); o.y = Phaser.Math.Clamp(by - Math.floor(r.h / 2), 0, M.TAM - 1); this.obra(); jogo.emit('mudou'); }
-      }
+      if (q.tipo === 'caminho') { const r = this.previa; this.previa = []; if (o.ferramenta === 'apagar' && !mexeu) { const x = this.enfeiteEm(w.x, w.y); if (x) jogo.limpar(x.id); else jogo.mexerCaminhos(M.reta(bx, by, bx, by), false); } else jogo.mexerCaminhos(r.length ? r : M.reta(bx, by, bx, by), o.ferramenta === 'caminho'); this.obra(); }
+      else if (!mexeu && o.ferramenta === 'quadra') { const k = M.quadraDe(bx, by); if (jogo.e.quadras.includes(k)) jogo.mexerCaminhos(M.ruasDaQuadra(k, o.partes), true); else jogo.emit('aviso', 'Essa quadra ainda não é sua.', 'ruim'); }
+      else if (!mexeu && o.ferramenta === 'escolher') { const x = dentro ?? this.enfeiteEm(w.x, w.y); if (x) { jogo.obra = { ferramenta: 'mover', id: x.id, x: x.x, y: x.y }; tocar('toque'); jogo.emit('obra'); } }
+      else if (!mexeu && q.tipo === 'camera') { const r = jogo.retObra(); if (r) { tocar('toque'); this.poeObra(bx - Math.floor(r.w / 2), by - Math.floor(r.h / 2)); } }
       return;
     }
-    if (q.mexeu) return;
     if (this.teiu && !this.teiu.foge && Math.hypot(this.teiu.s.x - w.x, this.teiu.s.y - 4 - w.y) < 20) { this.espanta(); return; }
     const l = this.lagartas.find((i) => Math.hypot(i.x - w.x, i.y - 3 - w.y) < 14); if (l) { this.cataUma(l); return; }
-    if (segurou && dentro && jogo.modo === 'gestor') { jogo.vibrar(20); jogo.entrarObra({ ferramenta: 'mover', id: dentro.id, x: dentro.x, y: dentro.y }); return; }
+    if (Math.abs(this.jussara.s.x - w.x) < 11 && w.y < this.jussara.s.y + 3 && w.y > this.jussara.s.y - 40) { jogo.emit('fala', 'dica', ''); return; }
     if (dentro) { if (jogo.modo === 'gestor' && this.pronto(dentro) && !jogo.e.prod[dentro.id].praga) jogo.coletar(dentro); else jogo.emit('selecionar', dentro); return; }
-    if (Math.hypot(this.jussara.s.x - w.x, this.jussara.s.y - 14 - w.y) < 16) { jogo.emit('fala', 'dica', ''); return; }
     if (jogo.modo === 'gestor' && !M.meu(jogo.e, bx, by)) { const k = M.quadraDe(bx, by); if (M.vizinhasAVenda(jogo.e).includes(k)) jogo.emit('quadra', k); }
     else { const pl = this.placas.find((i) => Math.hypot(i.i.x - w.x, i.i.y - 10 - w.y) < 16); if (pl) jogo.emit('quadra', pl.q); }
   }
   /** centro da tela em blocos, para comecar uma obra onde o jogador esta olhando */
   centro() { const m = this.cameras.main.midPoint; return { x: Math.floor(m.x / B), y: Math.floor(m.y / B) }; }
-  mostrar(x: number, y: number) { this.cameras.main.centerOn(x * B, y * B); }
+  mostrar(x: number, y: number) { this.solta = true; this.cameras.main.centerOn(x * B, y * B); }
 
+  private apagado(id: number, a: number) { const v = this.vistas.get(id); if (v) [...v.objs, ...v.plantas, ...v.bichos.map((b) => b.s)].forEach((i) => i.setAlpha(a)); else if (id >= 0) this.enfeites.get(id)?.setAlpha(a); }
   private obra() {
-    const o = jogo.obra, g = this.grade, f = this.fantasma; g.clear(); f.clear(); this.fantasmaImg.setVisible(false); if (!o) return;
+    const o = jogo.obra, g = this.grade, f = this.fantasma; g.clear(); f.clear(); this.fantasmaImg.setVisible(false); this.mudas.forEach((i) => i.setVisible(false));
+    const some = o?.ferramenta === 'mover' ? o.id : -1; if (some !== this.escondido) { this.apagado(this.escondido, 1); this.escondido = some; } this.apagado(some, 0.25); if (!o) return;
     for (const q of jogo.e.quadras) { const r = M.comRuas(q); g.lineStyle(1, 0xffffff, 0.16); for (let i = 0; i <= r.w; i++) { g.lineBetween((r.x + i) * B, r.y * B, (r.x + i) * B, (r.y + r.h) * B); g.lineBetween(r.x * B, (r.y + i) * B, (r.x + r.w) * B, (r.y + i) * B); } const d = M.dentroQuadra(q); g.lineStyle(2, 0xfff6e0, 0.8); g.strokeRect(d.x * B, d.y * B, d.w * B, d.h * B); g.lineStyle(1, 0xfff6e0, 0.45); g.strokeRect((d.x + 10) * B, d.y * B, 2 * B, d.h * B); g.strokeRect(d.x * B, (d.y + 10) * B, d.w * B, 2 * B); }
     if (this.previa.length) { const apaga = o.ferramenta === 'apagar'; for (const b of this.previa) { const x = b % M.TAM, y = Math.floor(b / M.TAM), ok = apaga ? jogo.e.caminhos.has(b) : jogo.e.caminhos.has(b) || M.livreParaCaminho(jogo.e, x, y); f.fillStyle(apaga ? 0xd8453a : ok ? 0xf6c445 : 0xd8453a, ok ? 0.65 : 0.35); f.fillRect(x * B, y * B, B, B); } }
     const r = jogo.retObra(); if (!r) return; const ruim = M.porqueNaoCabe(jogo.e, r, r.id), cor = ruim ? 0xd8453a : 0x58c84a; f.fillStyle(cor, 0.35); f.fillRect(r.x * B, r.y * B, r.w * B, r.h * B); f.lineStyle(2, cor, 1); f.strokeRect(r.x * B, r.y * B, r.w * B, r.h * B); if (ruim) { f.lineBetween(r.x * B, r.y * B, (r.x + r.w) * B, (r.y + r.h) * B); f.lineBetween((r.x + r.w) * B, r.y * B, r.x * B, (r.y + r.h) * B); }
     const tipo = o.ferramenta === 'construir' ? o.tipo : o.ferramenta === 'mover' ? jogo.e.predios.find((p) => p.id === o.id)?.tipo : undefined;
     if (tipo && PREDIOS[tipo].renda && r.w === 4) { f.lineStyle(1, 0xfff6e0, 0.9); for (let i = 0; i < 10 * B; i += 8) { f.lineBetween(r.x * B + i, r.y * B, r.x * B + i + 4, r.y * B); f.lineBetween(r.x * B + i, (r.y + 4) * B, r.x * B + i + 4, (r.y + 4) * B); } for (let i = 0; i < 4 * B; i += 8) f.lineBetween((r.x + 10) * B, r.y * B + i, (r.x + 10) * B, r.y * B + i + 4); }
-    const nome = o.ferramenta === 'enfeitar' ? o.tipo : o.ferramenta === 'mover' && !tipo ? jogo.e.enfeites.find((x) => x.id === o.id)?.tipo : tipo === 'casa' ? 'casa-' + jogo.e.casa : tipo && PREDIOS[tipo].icone; if (nome) this.fantasmaImg.setFrame(nome).setVisible(true).setPosition((r.x + Math.min(r.w, 4) / 2) * B, (r.y + r.h) * B - 4);
+    const nome = o.ferramenta === 'enfeitar' ? o.tipo : o.ferramenta === 'mover' && !tipo ? jogo.e.enfeites.find((x) => x.id === o.id)?.tipo : tipo === 'casa' ? 'casa-' + jogo.e.casa : tipo === 'granja' ? (r.w === 10 ? 'coop-2' : 'coop-1') : tipo === 'criacao' ? 'ninhos' : tipo && PREDIOS[tipo].icone, lavoura = tipo === 'horta' || tipo === 'milharal';
+    if (nome) this.fantasmaImg.setFrame(nome).setVisible(!lavoura).setPosition((r.x + Math.min(r.w, 4) / 2) * B, (r.y + r.h) * B - 4);
+    if (lavoura) { f.fillStyle(0x7a4a2c, 0.75); for (let j = 0; j < r.h; j++) f.fillRect(r.x * B + 2, (r.y + j) * B + 3, r.w * B - 4, 10); while (this.mudas.length < r.w * r.h) this.mudas.push(this.img(0, 0, nome!).setDepth(99992).setAlpha(0.85)); this.mudas.forEach((i, n) => i.setVisible(n < r.w * r.h).setFrame(nome!).setPosition((r.x + (n % r.w)) * B + 8, (r.y + Math.floor(n / r.w)) * B + 14)); }
   }
 
   // ---------- efeitos ----------
