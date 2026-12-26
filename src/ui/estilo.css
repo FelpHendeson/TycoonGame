@@ -5,7 +5,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .px { image-rendering: pixelated; object-fit: contain; flex: none; } h1, h2, h3, b { font-family: 'Baloo 2', sans-serif; line-height: 1.15; } b { font-weight: 800; }
 button { border: 2px solid var(--cafe); border-bottom-width: 4px; border-radius: 8px; background: linear-gradient(#fff8e6, #f7e3b8); box-shadow: inset 0 0 0 2px #fffdf4; min-height: 48px; padding: 4px 12px; cursor: pointer; pointer-events: auto; font-weight: 800; touch-action: manipulation; }
 button:active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; } button:focus-visible { outline: 3px solid #1f5fa0; outline-offset: 2px; } button small { display: block; font-weight: 600; font-size: 12px; }
-button.bom { background: var(--folha); color: #fff; } button.sim { background: var(--sol); } button.perigo { background: var(--barro); color: #fff; } button.fraco { background: transparent; border-color: var(--sec); color: var(--sec); } button[aria-disabled=true] { background: #d5c9b0; color: #5a4a3c; border-color: #8a7a68; }
+button.bom { background: var(--folha); color: #fff; } button.sim { background: var(--sol); } button.perigo { background: var(--barro); color: #fff; } button.fraco { background: transparent; border-color: var(--sec); color: var(--sec); } button[aria-disabled=true], button.trava { background: #d5c9b0; color: #5a4a3c; border-color: #8a7a68; }
 .barra { height: 8px; border: 2px solid var(--cafe); border-radius: 6px; background: var(--palha); overflow: hidden; } .barra i { display: block; height: 100%; background: var(--sol); }
 #hud > * { position: absolute; pointer-events: auto; }
 /* tabua de madeira: moldura de tudo que fica por cima da fazenda */
@@ -41,3 +41,6 @@ nav { left: calc((100% - 146px + 124px + var(--e) - var(--d)) / 2); bottom: calc
 /* na obra, a dica e os botoes ficam na linha de cima: o meio da tela e do mapa */
 @media (min-width: 700px) { .topo { left: calc(322px + var(--e)); right: calc(66px + var(--d)); top: calc(6px + var(--c)); transform: none; white-space: normal; } .topo span { flex: 1; font-size: 12px; line-height: 1.25; padding: 8px 10px; } }
 @media (max-height: 430px) { .ret { height: 204px; grid-template-columns: 1fr; } .ret img:not(:first-child) { display: none; } .ret img:first-child { grid-column: 1; } }
+/* card informativo dos predios */
+.cat > button { position: relative; } .info { position: absolute; right: 5px; top: 5px; width: 18px; height: 18px; border-radius: 50%; background: #1f5fa0; color: #fff; font: 800 13px/18px 'Baloo 2', sans-serif; text-align: center; }
+#tela.ficha section { width: min(540px, 100%); } .cab { display: flex; align-items: center; gap: 14px; } .cab p { margin: 0; font-size: 17px; line-height: 1.25; } dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 10px 0 0; } dt { font-weight: 800; color: var(--barro); } dd { margin: 0; } .ficha .fim { justify-content: flex-end; }

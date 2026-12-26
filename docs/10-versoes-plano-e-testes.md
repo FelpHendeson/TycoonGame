@@ -123,3 +123,12 @@ Aprovado pelo Felipe em 26/12, depois de reprovar o visual da 0.1.1.
 - Guarda-roupa: cabelo, chapéu, camisa, calça e calçado mudam o desenho do boneco, não só a cor.
 - Caminhonete aparece de frente, de costas e de lado.
 - Ainda falta testar em celular de verdade e medir o desempenho.
+
+## 0.1.3: card informativo dos prédios (26/12/2026)
+
+Pedido do Felipe, que viu a composteira no menu e não tinha como saber para que ela servia.
+
+- Em Construir, tocar em um prédio abre o card: para que serve, quanto rende, do que precisa, dica, espaço e preço. Dali, "Escolher o lugar" segue para o mapa.
+- Prédio bloqueado ou sem dinheiro também abre o card e mostra o que falta.
+- Prédio pronto tem o botão "Para que serve", com o mesmo card.
+- Todo prédio novo precisa do seu card, em `src/data/fichas.ts`. Os testes cobram isso.

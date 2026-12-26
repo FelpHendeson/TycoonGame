@@ -1,5 +1,6 @@
 /** Simulacao e acoes. Nada aqui sabe de tela: recebe o estado, muda e devolve o que aconteceu. */
 import { AVES, CASA_OBRA2, CLIENTES, COMBUSTIVEL, CONQUISTAS, CUSTO_PAIOL, DEFESAS, ENCOMENDAS, ENFEITES, ENTREGA_MIN, ESPIGAS_POR_SACO, EXPANSOES, FALAS_EQUIPE, FRETE, INSUMOS, ITENS, MOVEIS, NIVEL_MAX, NOMES_EQUIPE, PACOTES, PREDIOS, REMEDIO_LAGARTA, RENDE, XP_NIVEL, ZULEIDE_VOLTA_MIN, type Cliente, type Insumo, type Item, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
+import { ADUBO_LOTE, HORAS_ADUBO } from '../data/fichas';
 import { VISUAL_PADRAO, novoEnfeite, novoPredio, prodNova, type Estado, type Estoque, type Fase, type Funcionario, type Lote } from './estado';
 import { distQuadras, ligados, lugarParaCrescer, matoEm, nascerMato, porqueNaoCabe, quadraDe, sorteio, vizinhasAVenda, type Predio, type Ret } from './mapa';
 
@@ -134,7 +135,7 @@ export function passo(e: Estado, ms: number, ausente: boolean, avisos: Aviso[]) 
   const h = ms / H; e.tempo += ms;
   for (const p of e.predios) {
     if (p.tipo === 'criacao') { criar(e, p, h, avisos); continue; }
-    if (p.tipo === 'composteira') { if (ligadosDe(e).has(p.id)) { e.composto += h / 10; if (e.composto >= 1) { e.composto -= 1; e.insumos.adubo += 15 * p.nivel; avisos.push({ tipo: 'chegou', texto: `A composteira rendeu ${15 * p.nivel} sacos de adubo.` }); } } continue; }
+    if (p.tipo === 'composteira') { if (ligadosDe(e).has(p.id)) { e.composto += h / HORAS_ADUBO; if (e.composto >= 1) { e.composto -= 1; e.insumos.adubo += ADUBO_LOTE * p.nivel; avisos.push({ tipo: 'chegou', texto: `A composteira rendeu ${ADUBO_LOTE * p.nivel} sacos de adubo.` }); } } continue; }
     const s = e.prod[p.id], d = PREDIOS[p.tipo]; if (!s || !d.insumo) continue;
     const fun = funcionarioDe(e, p), lim = horasDeposito(e, p), taxa = ritmo(e, p).porHora; if (!ausente && fun) s.horas = 0;
     if (s.horas >= lim || taxa <= 0) continue;

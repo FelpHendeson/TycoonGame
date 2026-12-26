@@ -4,6 +4,7 @@ Mudou uma regra? Altere a página do assunto e anote aqui o motivo, no alto da l
 
 | Data | Área | Decisão | Escolha | Motivo |
 | --- | --- | --- | --- | --- |
+| 26/12/2026 | Design | Como o jogador descobre para que serve um prédio? | Card informativo ao tocar no prédio em Construir, inclusive bloqueado, e botão "Para que serve" nos prontos. | Pedido do Felipe ao testar a 0.1.2 no celular. |
 | 26/12/2026 | Técnica | Onde fica a documentação? | Neste repositório, na `main`, na pasta `docs`. O Notion fica como cópia antiga. | Pedido do Felipe, quando acabaram os blocos grátis do Notion. |
 | 26/12/2026 | Arte | Qual o visual dentro do jogo? | Visual novo da 0.1.2: 32 pixels por bloco, todas as peças geradas no mesmo estilo. | Felipe reprovou o visual da 0.1.1 e aprovou o novo para o jogo inteiro. |
 | 26/12/2026 | Design | Como entram os peixes? | Lago no nível 9, venda viva com transporte próprio e pesque e pague no nível 17. Regras na 22. | Pedido do Felipe, por ser comum em sítios. Os níveis são proposta nossa. |

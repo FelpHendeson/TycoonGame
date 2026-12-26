@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { deTexto, novoJogo, novoPredio, paraTexto, type Estado } from '../src/core/estado';
 import * as R from '../src/core/regras';
 import * as M from '../src/core/mapa';
+import { FICHAS } from '../src/data/fichas';
 import { ENCOMENDAS, EXPANSOES, PREDIOS } from '../src/data/catalogo';
 
 let e: Estado, av: R.Aviso[];
@@ -87,4 +88,12 @@ test('ritmo da 0.1: quem joga direito chega ao nivel 5 em poucas horas e nunca f
     expect(e.dinheiro).toBeGreaterThanOrEqual(0);
   }
   console.log(marcos.join(' | ')); expect(e.nivel).toBe(5); expect(t).toBeLessThan(6 * 60);
+});
+
+describe('card informativo', () => {
+  test('todo prédio explica para que serve', () => { for (const t of Object.keys(PREDIOS) as (keyof typeof PREDIOS)[]) for (const x of Object.values(FICHAS[t])) expect(x, t).toMatch(/\.$/); });
+  test('a composteira entrega o que o card promete', () => {
+    const p = novoPredio(e, 'composteira', 62, 116); e.predios.push(p); for (const b of M.caminhoAte(e, p) ?? []) e.caminhos.add(b); R.mapaMudou(); expect(R.ligadosDe(e).has(p.id)).toBe(true);
+    const antes = e.insumos.adubo; correr(10.1); expect(e.insumos.adubo - antes).toBe(15); expect(FICHAS.composteira.ganha).toContain('15 sacos de adubo a cada 10 horas');
+  });
 });
