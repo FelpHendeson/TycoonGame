@@ -1,0 +1,286 @@
+/** Simulacao e acoes. Nada aqui sabe de tela: recebe o estado, muda e devolve o que aconteceu. */
+import { AVES, CASA_OBRA2, CLIENTES, COMBUSTIVEL, CONQUISTAS, CUSTO_PAIOL, DEFESAS, ENCOMENDAS, ENFEITES, ENTREGA_MIN, ESPIGAS_POR_SACO, EXPANSOES, FALAS_EQUIPE, FRETE, INSUMOS, ITENS, MOVEIS, NIVEL_MAX, NOMES_EQUIPE, PACOTES, PREDIOS, REMEDIO_LAGARTA, RENDE, XP_NIVEL, ZULEIDE_VOLTA_MIN, type Cliente, type Insumo, type Item, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
+import { VISUAL_PADRAO, novoEnfeite, novoPredio, prodNova, type Estado, type Estoque, type Fase, type Funcionario, type Lote } from './estado';
+import { distQuadras, ligados, lugarParaCrescer, nascerMato, porqueNaoCabe, quadraDe, sorteio, vizinhasAVenda, type Predio } from './mapa';
+
+const H = 3600e3, MIN = 60e3;
+export type Aviso = { tipo: 'nivel' | 'conquista' | 'praga' | 'teiu' | 'chegou' | 'viagem' | 'ninhada' | 'pedir' | 'acabou' | 'cresceu'; texto: string; n?: number };
+export type Resposta = { ok: true; texto?: string } | { ok: false; texto: string };
+const sim = (texto?: string): Resposta => ({ ok: true, texto }), nao = (texto: string): Resposta => ({ ok: false, texto });
+export const dinheiro = (v: number) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+const falta = (e: Estado, custo: number) => nao(`Faltam ${dinheiro(custo - e.dinheiro)}`);
+let cacheLigados: { chave: string; r: Set<number> } | null = null;
+/** ligacao com a porteira, recalculada so quando o mapa muda */
+export function ligadosDe(e: Estado) {
+  const chave = e.caminhos.size + '|' + versaoMapa + '|' + e.predios.map((p) => `${p.id},${p.x},${p.y},${p.w}`).join(';');
+  if (cacheLigados?.chave !== chave) cacheLigados = { chave, r: ligados(e) };
+  return cacheLigados.r;
+}
+let versaoMapa = 0; export const mapaMudou = () => { versaoMapa++; };
+
+export const predio = (e: Estado, tipo: TipoPredio) => e.predios.find((p) => p.tipo === tipo);
+export const custoMelhoria = (p: Predio) => (p.tipo === 'paiol' ? CUSTO_PAIOL[p.nivel] : p.tipo === 'casa' ? CASA_OBRA2.custo : Math.round((PREDIOS[p.tipo].custo * 0.6 * 1.38 ** (p.nivel - 1)) / 10) * 10);
+export const funcionarioDe = (e: Estado, p: Predio) => e.equipe.find((f) => f.predio === p.id);
+export const rendaBase = (tipo: TipoPredio, nivel: number) => (PREDIOS[tipo].renda ?? 0) * (1 + 0.5 * (nivel - 1));
+export const horasDeposito = (e: Estado, p: Predio) => (funcionarioDe(e, p) ? Math.min(20, 8 + 0.5 * Math.max(0, p.nivel - 4) + (predio(e, 'paiol')?.nivel ?? 1) - 1) : 1);
+export const perdaDistancia = (e: Estado, p: Predio) => { const d = predio(e, 'paiol'); return d ? Math.min(0.1, 0.02 * distQuadras(quadraDe(p.x + p.w / 2, p.y + 2), quadraDe(d.x + 2, d.y + 2))) : 0; };
+export const vagasGranja = (n: number) => 12 + 6 * (n - 1), galinhasBase = (n: number) => 10 + 5 * (n - 1);
+export const itemDe = (e: Estado, p: Predio): Item => (p.tipo === 'granja' ? (e.prod[p.id].solta ? 'caipira' : 'ovo') : p.tipo === 'horta' ? e.prod[p.id].cultura! : 'milho');
+export const salario = (f: Funcionario) => 0.2 - 0.01 * (f.preco - 3);
+
+/** unidades por hora agora, com tudo que ajuda e atrapalha */
+export function ritmo(e: Estado, p: Predio) {
+  const d = PREDIOS[p.tipo]; if (!d.insumo || !e.prod[p.id]) return { porHora: 0, fatores: [] as [string, number][] };
+  const s = e.prod[p.id], f: [string, number][] = [], fun = funcionarioDe(e, p);
+  const temInsumo = e.insumos[d.insumo] > 0 || (d.insumo === 'racao' && e.usarMilho && (e.estoque.milho ?? 0) >= ESPIGAS_POR_SACO);
+  if (!ligadosDe(e).has(p.id)) f.push(['Sem caminho até a porteira', 0]);
+  if (!temInsumo) f.push([d.insumo === 'racao' ? 'Sem ração' : 'Sem sementes', 0.5]);
+  if (s.praga) f.push(['Lagartas', 0.5]);
+  if (s.cuidado > e.tempo) f.push(['Bem cuidado', 1.1]);
+  if (fun) f.push([fun.nome, 1 + 0.02 * (fun.eficiencia - 3)]);
+  if (s.solta) f.push(['Ovos escondidos no pasto', 0.87]);
+  if (s.extras) f.push(['Galinhas criadas aqui', 1 + s.extras / galinhasBase(p.nivel)]);
+  const a = s.adubo && e.insumos.adubo > 0, q = s.fertilizante && e.insumos.fertilizante > 0;
+  if (a && q) f.push(['Adubo e fertilizante', 1.32]); else if (a) f.push(['Adubo', 1.15]); else if (q) f.push(['Fertilizante', 1.25]);
+  const dist = perdaDistancia(e, p); if (dist) f.push(['Longe do paiol', 1 - dist]);
+  const x = p.tipo === 'granja' ? ITENS.ovo.xp : ITENS[itemDe(e, p)].xp;
+  return { porHora: (rendaBase(p.tipo, p.nivel) / x) * f.reduce((t, [, v]) => t * v, 1), fatores: f };
+}
+/** sacos por hora com a producao cheia */
+export const consumo = (e: Estado, p: Predio) => { const d = PREDIOS[p.tipo]; if (!d.insumo) return 0; const parte = d.insumo === 'racao' ? 0.3 : 0.1; return ((rendaBase(p.tipo, p.nivel) / (1 - parte)) * parte * (1 + (e.prod[p.id]?.extras ?? 0) / galinhasBase(p.nivel))) / INSUMOS[d.insumo].preco; };
+
+function guardar(e: Estado, item: Item, n: number, avisos: Aviso[], limpo = 1) {
+  e.estoque[item] = (e.estoque[item] ?? 0) + n * limpo; ganharXp(e, n * ITENS[item].xp, avisos);
+  if (item === 'ovo' || item === 'caipira') e.conta.ovos += n; else if (item === 'milho') e.conta.milho += n; else if (!AVES.includes(item)) e.conta.verduras += n;
+  conferir(e, avisos);
+}
+export function ganharXp(e: Estado, v: number, avisos: Aviso[]) {
+  e.xp += v;
+  while (e.nivel < NIVEL_MAX && e.xp >= XP_NIVEL[e.nivel + 1]) {
+    e.nivel++; e.dinheiro += 200 * e.nivel; avisos.push({ tipo: 'nivel', texto: `Nível ${e.nivel}`, n: e.nivel });
+    if (e.nivel === 3) { e.proximoTeiu = e.tempo + 12 * MIN; e.proximaPraga = e.tempo + 30 * MIN; }
+  }
+}
+export function progresso(e: Estado, id: string): number {
+  switch (id) {
+    case 'ovo1': case 'milovos': return e.conta.ovos; case 'verdura': return e.conta.verduras; case 'telhado': return e.casa - 1; case 'teiu': return e.defesas;
+    case 'chefe': return e.equipe.length; case 'morro': return Math.min(e.minutos.fazendeiro, e.minutos.gestor); default: return e.nivel;
+  }
+}
+export function conferir(e: Estado, avisos: Aviso[]) {
+  for (const c of CONQUISTAS) if (!e.conquistas.includes(c.id) && progresso(e, c.id) >= c.alvo) { e.conquistas.push(c.id); avisos.push({ tipo: 'conquista', texto: c.nome }); }
+}
+
+// ---------- criacao ----------
+export const FASES: { fase: Fase; ate: number }[] = [{ fase: 'choco', ate: 2 }, { fase: 'pintinho', ate: 5 }, { fase: 'jovem', ate: 8 }, { fase: 'adulto', ate: 14 }];
+export const faseDe = (l: Lote): Fase => FASES.find((f) => l.idade < f.ate)?.fase ?? 'adulto';
+export const MAX_LOTES = 3;
+export function fertilidade(e: Estado) {
+  const g = predio(e, 'granja'), precisa = Math.max(1, Math.ceil(galinhasBase(g?.nivel ?? 1) / 12));
+  return { precisa, v: e.galos >= precisa ? Math.max(0.6, 1 - 0.1 * (e.galos - precisa)) : e.galos / precisa };
+}
+export const ninhada = (e: Estado, p: Predio) => Math.max(2, Math.round(12 * (1 + 0.5 * (p.nivel - 1)) * fertilidade(e).v));
+function criar(e: Estado, p: Predio, h: number, avisos: Aviso[]) {
+  if (!ligadosDe(e).has(p.id)) return;
+  if (e.reproduz && e.galos > 0 && e.lotes.length < MAX_LOTES && !e.lotes.some((l) => l.idade < 2)) { const n = ninhada(e, p), m = Math.floor(n / 2); e.lotes.push({ id: e.proximo++, idade: 0, machos: m, femeas: n - m }); }
+  for (const l of [...e.lotes]) {
+    const n = l.machos + l.femeas, fase = faseDe(l), come = fase === 'choco' || (fase === 'adulto' && l.idade >= 14) ? 0 : fase === 'adulto' ? 0.165 : 0.22;
+    const saco = come * n * h, tem = comer(e, saco); if (l.idade < 14) l.idade = Math.min(14, l.idade + h * (tem ? 1 : 0.5));
+    const agora = faseDe(l), chegou: Fase | null = agora !== fase ? agora : l.idade >= 14 ? 'adulto' : null;
+    if (agora !== fase && agora === 'pintinho') avisos.push({ tipo: 'ninhada', texto: `Nasceram ${n} pintinhos!`, n });
+    // a resposta vale para a fase que acabou de completar: pintinho aos 2 h, frango aos 8 h, adulto aos 14 h
+    const ponto: Fase | null = chegou === 'pintinho' ? 'pintinho' : chegou === 'adulto' && l.idade < 14 ? 'jovem' : l.idade >= 14 ? 'adulto' : null;
+    if (!ponto || l.resolvida === ponto) continue;
+    if (e.destino === 'perguntar') { if (l.pedir !== ponto) { l.pedir = ponto; avisos.push({ tipo: 'pedir', texto: 'Um lote espera a sua decisão na Criação.' }); } }
+    else if (e.destino === 'pintinho' ? ponto === 'pintinho' : e.destino === 'adulto' ? ponto === 'adulto' : ponto !== 'pintinho') { if (e.destino === 'botar') paraGranja(e, l); separar(e, l, avisos); }
+    else l.resolvida = ponto;
+  }
+}
+/** frangas ocupam as vagas livres da granja */
+export function vagasLivres(e: Estado) { const g = predio(e, 'granja'); return g ? Math.max(0, vagasGranja(g.nivel) - galinhasBase(g.nivel) - (e.prod[g.id].extras ?? 0)) : 0; }
+function paraGranja(e: Estado, l: Lote) { const g = predio(e, 'granja'); if (!g) return 0; const n = Math.min(vagasLivres(e), l.femeas); e.prod[g.id].extras = (e.prod[g.id].extras ?? 0) + n; l.femeas -= n; return n; }
+/** tira o lote do cercado e poe no paiol, pronto para vender */
+function separar(e: Estado, l: Lote, avisos: Aviso[]) {
+  const n = l.machos + l.femeas; e.conta.aves += n;
+  if (l.idade >= 14) guardar(e, 'adulto', n, avisos); else if (l.idade >= 8) { if (l.machos) guardar(e, 'frango', l.machos, avisos); if (l.femeas) guardar(e, 'franga', l.femeas, avisos); } else guardar(e, 'pintinho', n, avisos);
+  e.lotes = e.lotes.filter((o) => o !== l);
+}
+export function decidirLote(e: Estado, id: number, o: 'separar' | 'criar' | 'botar' | 'galo', avisos: Aviso[]): Resposta {
+  const l = e.lotes.find((x) => x.id === id); if (!l || l.idade < 2) return nao('Ainda estão no ninho.');
+  if (o === 'criar') { l.resolvida = l.pedir; delete l.pedir; return sim('Vão continuar crescendo.'); }
+  if (o === 'galo') { if (l.idade < 8 || !l.machos) return nao('Precisa de um macho crescido.'); l.machos--; e.galos++; return sim('Tem galo novo no terreiro.'); }
+  if (o === 'botar') { if (l.idade < 8) return nao('Ainda são novas para botar.'); const n = paraGranja(e, l); if (!n) return nao('A granja está cheia. Melhore para abrir vagas.'); if (l.machos + l.femeas === 0) e.lotes = e.lotes.filter((x) => x !== l); return sim(`${n} ${n > 1 ? 'frangas foram' : 'franga foi'} para a granja.`); }
+  separar(e, l, avisos); return sim('Separadas no paiol, prontas para vender.');
+}
+export const PRECO_GALO = 600;
+export function comprarGalo(e: Estado): Resposta { if (e.dinheiro < PRECO_GALO) return falta(e, PRECO_GALO); e.dinheiro -= PRECO_GALO; e.galos++; return sim('Chegou. E já está cantando.'); }
+
+// ---------- insumos ----------
+function comer(e: Estado, sacos: number): boolean {
+  if (sacos <= 0) return true;
+  while (e.usarMilho && e.insumos.racao < sacos && (e.estoque.milho ?? 0) >= ESPIGAS_POR_SACO) { e.estoque.milho! -= ESPIGAS_POR_SACO; e.insumos.racao++; }
+  const tem = e.insumos.racao > 0; e.insumos.racao = Math.max(0, e.insumos.racao - sacos); return tem;
+}
+export const custoInsumo = (tipo: Insumo, n: number, entrega: boolean) => { const p = [...PACOTES].reverse().find((x) => n >= x.n) ?? PACOTES[0]; return Math.round(INSUMOS[tipo].preco * n * (1 - p.desconto) * (entrega ? 1 + FRETE : 1)); };
+export function comprarInsumo(e: Estado, tipo: Insumo, n: number): Resposta {
+  const custo = custoInsumo(tipo, n, true); if (e.dinheiro < custo) return falta(e, custo);
+  if (e.entregas.length >= 6) return nao('Já tem entrega demais a caminho.');
+  e.dinheiro -= custo; e.entregas.push({ tipo, n, fim: e.tempo + ENTREGA_MIN * MIN }); return sim(`Chega em ${ENTREGA_MIN} minutos.`);
+}
+
+// ---------- o passo do tempo ----------
+/** um passo de ate 1 minuto; ausente: jogo fechado */
+export function passo(e: Estado, ms: number, ausente: boolean, avisos: Aviso[]) {
+  const h = ms / H; e.tempo += ms;
+  for (const p of e.predios) {
+    if (p.tipo === 'criacao') { criar(e, p, h, avisos); continue; }
+    if (p.tipo === 'composteira') { if (ligadosDe(e).has(p.id)) { e.composto += h / 10; if (e.composto >= 1) { e.composto -= 1; e.insumos.adubo += 15 * p.nivel; avisos.push({ tipo: 'chegou', texto: `A composteira rendeu ${15 * p.nivel} sacos de adubo.` }); } } continue; }
+    const s = e.prod[p.id], d = PREDIOS[p.tipo]; if (!s || !d.insumo) continue;
+    const fun = funcionarioDe(e, p), lim = horasDeposito(e, p), taxa = ritmo(e, p).porHora; if (!ausente && fun) s.horas = 0;
+    if (s.horas >= lim || taxa <= 0) continue;
+    const dt = Math.min(h, lim - s.horas), n = taxa * dt, gasta = consumo(e, p) * dt; s.horas += dt;
+    if (d.insumo === 'racao') comer(e, gasta); else e.insumos.semente = Math.max(0, e.insumos.semente - gasta);
+    const valor = (n * ITENS[itemDe(e, p)].preco); if (s.adubo) e.insumos.adubo = Math.max(0, e.insumos.adubo - valor / RENDE.adubo); if (s.fertilizante) e.insumos.fertilizante = Math.max(0, e.insumos.fertilizante - valor / RENDE.fertilizante);
+    if (fun) guardar(e, itemDe(e, p), n, avisos, 1 - salario(fun)); else s.guardado += n;
+    if (s.praga && fun && e.tempo - s.praga > 2 * MIN) delete s.praga; if (s.praga && e.tempo - s.praga > 20 * MIN) delete s.praga;
+  }
+  for (const t of e.entregas.filter((x) => x.fim <= e.tempo)) { e.insumos[t.tipo] += t.n; avisos.push({ tipo: 'chegou', texto: `Chegou: ${t.n} ${INSUMOS[t.tipo].um}s de ${INSUMOS[t.tipo].nome.toLowerCase()}.` }); }
+  e.entregas = e.entregas.filter((x) => x.fim > e.tempo);
+  if (e.viagem && e.viagem.fim <= e.tempo) {
+    const v = e.viagem; e.viagem = null; receber(e, v.valor); if (v.insumo) e.insumos[v.insumo.tipo] += v.insumo.n;
+    avisos.push({ tipo: 'viagem', texto: `Seu Anselmo voltou com ${dinheiro(v.valor)}${v.insumo ? ` e ${v.insumo.n} ${INSUMOS[v.insumo.tipo].um}s` : ''}.`, n: v.valor });
+  }
+  if (e.equipe.length) for (const [t, min] of Object.entries(e.autoCompra) as [Insumo, number][]) if (min > 0 && e.insumos[t] < min && !e.entregas.some((x) => x.tipo === t)) comprarInsumo(e, t, e.dinheiro > custoInsumo(t, 20, true) * 2 ? 20 : 5);
+  while (e.encomendas.length < 3) { const u = e.encomendas.map((x) => x.i), pode = ENCOMENDAS.map((_, i) => i).filter((i) => ENCOMENDAS[i].nivel <= e.nivel && !u.includes(i)); if (!pode.length) break; const nova = !e.conta.encomendas && !u.length ? 0 : pode[Math.floor(sorteio(e.semente + e.tempo + u.length)() * pode.length)]; e.encomendas.push({ i: nova, surge: e.conta.encomendas ? e.tempo + 3 * MIN : 0 }); }
+  if (!ausente && e.proximaPraga && e.tempo > e.proximaPraga) { const p = predio(e, 'horta'); e.proximaPraga = e.tempo + (60 + 60 * Math.random()) * MIN; if (p && !e.prod[p.id].praga) { e.prod[p.id].praga = e.tempo; avisos.push({ tipo: 'praga', texto: 'Lagartas na horta! Toque nelas ou chame o remédio.' }); } }
+}
+
+export interface Resumo { horas: number; ganho: number; xp: number; estoque: Estoque; cheio: boolean; avisos: Aviso[]; teiu: number | null }
+/** o que aconteceu com o jogo fechado */
+export function voltar(e: Estado, agora: number): Resumo | null {
+  const ms = Math.min(72 * H, Math.max(0, agora - e.salvoEm)); e.salvoEm = agora; if (ms < 5000) return null;
+  const antes = { d: e.dinheiro, x: e.xp, q: { ...e.estoque } }, avisos: Aviso[] = [];
+  for (let r = ms; r > 0; r -= MIN) passo(e, Math.min(MIN, r), true, avisos);
+  const cheio = e.predios.some((p) => e.prod[p.id] && e.prod[p.id].horas >= horasDeposito(e, p)); let teiu: number | null = null;
+  if (e.proximoTeiu && ms > 2 * H && Math.random() < 0.5) teiu = ataqueTeiu(e, false, avisos);
+  if (e.proximoTeiu) e.proximoTeiu = Math.max(e.proximoTeiu, e.tempo + 5 * MIN);
+  const estoque: Estoque = {}; for (const k of Object.keys(e.estoque) as Item[]) { const d = Math.floor((e.estoque[k] ?? 0) - (antes.q[k] ?? 0)); if (d > 0) estoque[k] = d; }
+  return { horas: ms / H, ganho: e.dinheiro - antes.d, xp: e.xp - antes.x, estoque, cheio, avisos, teiu };
+}
+
+// ---------- coletar e cuidar ----------
+export function coletar(e: Estado, p: Predio, avisos: Aviso[]): { item: Item; n: number } | null {
+  const s = e.prod[p.id]; if (!s) return null; const n = Math.floor(s.guardado + 1e-6); if (n < 1) return null;
+  s.guardado = Math.max(0, s.guardado - n); s.horas = 0; const item = itemDe(e, p); guardar(e, item, n, avisos); return { item, n };
+}
+export const DURA_CUIDADO = 30;
+export function cuidar(e: Estado, p: Predio): Resposta { const s = e.prod[p.id]; if (!s) return nao(''); if (s.cuidado > e.tempo + 5 * MIN) return nao('Já está bem cuidado.'); s.cuidado = e.tempo + DURA_CUIDADO * MIN; return sim('+10% por 30 minutos'); }
+export function tirarLagartas(e: Estado, pagar: boolean): Resposta { const p = predio(e, 'horta'); if (!p) return nao(''); if (pagar) { if (e.dinheiro < REMEDIO_LAGARTA) return falta(e, REMEDIO_LAGARTA); e.dinheiro -= REMEDIO_LAGARTA; } delete e.prod[p.id].praga; return sim('Horta limpa. As joaninhas agradecem.'); }
+
+// ---------- teiu ----------
+/** devolve quantos ovos ele levou; 0 quando foi defendido */
+export function ataqueTeiu(e: Estado, espantado: boolean, avisos: Aviso[]): number {
+  const g = predio(e, 'granja'); e.teius++; e.proximoTeiu = e.tempo + (45 + 45 * Math.random()) * MIN * (e.cachorro ? 1.5 : 1); if (!g) return 0;
+  const s = e.prod[g.id], fun = funcionarioDe(e, g), quer = 0.1 * (s.solta ? 1.5 : 1) * (s.tela ? 0.5 : 1) * (e.cachorro ? 0.3 : 1) * (fun ? 1 - 0.08 * fun.cuidado : 1);
+  const item = itemDe(e, g), base = fun ? Math.min(e.estoque[item] ?? 0, ritmo(e, g).porHora) : s.guardado, n = espantado || e.teius === 1 ? 0 : Math.floor(base * Math.min(0.1, quer));
+  if (!n) e.defesas++; else if (fun) e.estoque[item]! -= n; else s.guardado -= n;
+  conferir(e, avisos); return n;
+}
+export function comprarDefesa(e: Estado, d: 'tela' | 'cachorro', nome = 'Caramelo'): Resposta {
+  const x = DEFESAS[d]; if (e.nivel < x.nivel) return nao(`Libera no nível ${x.nivel}`); if (e.dinheiro < x.custo) return falta(e, x.custo);
+  const g = predio(e, 'granja'); if (d === 'tela') { if (!g || e.prod[g.id].tela) return nao('Já tem tela.'); e.prod[g.id].tela = true; } else { if (e.cachorro) return nao(`${e.cachorro} ficaria com ciúme.`); e.cachorro = nome.trim().slice(0, 14) || 'Caramelo'; }
+  e.dinheiro -= x.custo; return sim(d === 'tela' ? 'Tela enterrada em volta da granja.' : `${e.cachorro} chegou e já achou um lugar no sol.`);
+}
+
+// ---------- vender ----------
+function receber(e: Estado, v: number) { e.dinheiro += v; e.conta.vendas++; e.conta.ganho += v; }
+export interface Venda { cliente: Cliente; itens: Estoque; cargas: number; valor: number; combustivel: number; sobra: number; min: number; trava?: string }
+/** o que da para vender agora para cada cliente, do que sobra mais para o que sobra menos */
+export function cotar(e: Estado, c: Cliente, quer?: Item[]): Venda {
+  const itens: Estoque = {}; let espaco = c.cargas, cargas = 0, valor = 0;
+  const lista = c.itens.filter((i) => (!quer || quer.includes(i)) && Math.floor(e.estoque[i] ?? 0) > 0).sort((a, b) => ITENS[b].preco * ITENS[b].carga - ITENS[a].preco * ITENS[a].carga);
+  for (const i of lista) { const n = Math.min(Math.floor(e.estoque[i]!), espaco === Infinity ? Infinity : Math.floor(espaco * ITENS[i].carga + 1e-9)); if (n < 1) continue; itens[i] = n; espaco -= n / ITENS[i].carga; cargas += n / ITENS[i].carga; valor += n * ITENS[i].preco * c.paga; }
+  const min = c.ida * 2, combustivel = min * COMBUSTIVEL, g = predio(e, 'garagem'); let trava: string | undefined;
+  if (e.nivel < c.nivel) trava = `Libera no nível ${c.nivel}`;
+  else if (!valor) trava = 'Nada para vender aqui agora';
+  else if (c.id === 'zuleide' && e.zuleide > e.tempo) trava = `Volta em ${Math.ceil((e.zuleide - e.tempo) / MIN)} min`;
+  else if (c.ida && e.viagem) trava = 'A caminhonete está na estrada';
+  else if (c.ida && (!g || !ligadosDe(e).has(g.id))) trava = 'A garagem está sem caminho até a porteira';
+  else if (!predio(e, 'paiol') || !ligadosDe(e).has(predio(e, 'paiol')!.id)) trava = 'O paiol está sem caminho até a porteira';
+  else if (valor <= combustivel) trava = 'Não paga o combustível';
+  return { cliente: c, itens, cargas, valor, combustivel, sobra: Math.max(0, valor - combustivel), min, trava };
+}
+export const vendas = (e: Estado, quer?: Item[]) => CLIENTES.filter((c) => c.nivel <= e.nivel).map((c) => cotar(e, c, quer)).sort((a, b) => Number(!!a.trava) - Number(!!b.trava) || b.sobra - a.sobra);
+export function vender(e: Estado, id: string, quer?: Item[], insumo?: { tipo: Insumo; n: number }): Resposta {
+  const c = CLIENTES.find((x) => x.id === id)!, v = cotar(e, c, quer); if (v.trava) return nao(v.trava);
+  let custo = 0; if (insumo && c.ida) { custo = custoInsumo(insumo.tipo, insumo.n, false); if (custo > e.dinheiro) return falta(e, custo); }
+  for (const [i, n] of Object.entries(v.itens) as [Item, number][]) e.estoque[i]! -= n;
+  if (!c.ida) { receber(e, v.valor); if (id === 'zuleide') e.zuleide = e.tempo + ZULEIDE_VOLTA_MIN * MIN; return sim(`+${dinheiro(v.valor)}`); }
+  e.dinheiro -= custo; e.viagem = { cliente: id, itens: v.itens, valor: v.sobra, inicio: e.tempo, fim: e.tempo + v.min * MIN, ...(custo ? { insumo } : {}) };
+  return sim(`Seu Anselmo saiu. Volta em ${v.min} min.`);
+}
+export const pagaEncomenda = (i: number) => { const o = ENCOMENDAS[i]; return Math.round((Object.entries(o.pede) as [Item, number][]).reduce((t, [k, n]) => t + ITENS[k].preco * n, 0) * (1 + o.extra)); };
+/** ovo caipira tambem serve quando pedem ovo */
+export const temPara = (e: Estado, item: Item) => Math.floor(e.estoque[item] ?? 0) + (item === 'ovo' ? Math.floor(e.estoque.caipira ?? 0) : 0);
+export function entregar(e: Estado, i: number): Resposta {
+  const o = ENCOMENDAS[i], pede = Object.entries(o.pede) as [Item, number][]; if (!e.encomendas.some((x) => x.i === i && x.surge <= e.tempo)) return nao('');
+  for (const [k, n] of pede) if (temPara(e, k) < n) return nao(`Faltam ${n - temPara(e, k)} ${ITENS[k].nome.toLowerCase()}`);
+  for (const [k, n] of pede) { const a = Math.min(n, Math.floor(e.estoque[k] ?? 0)); if (a) e.estoque[k]! -= a; if (n > a) e.estoque.caipira! -= n - a; }
+  const v = pagaEncomenda(i); receber(e, v); e.conta.encomendas++; e.encomendas = e.encomendas.filter((x) => x.i !== i); return sim(`+${dinheiro(v)}`);
+}
+export function recusar(e: Estado, i: number) { e.encomendas = e.encomendas.filter((x) => x.i !== i); e.conta.encomendas ||= 0; }
+
+// ---------- construir ----------
+export function construir(e: Estado, tipo: TipoPredio, x: number, y: number): Resposta {
+  const d = PREDIOS[tipo]; if (predio(e, tipo)) return nao('Você já tem este prédio.'); if (e.nivel < d.nivel) return nao(`Libera no nível ${d.nivel}`); if (e.dinheiro < d.custo) return falta(e, d.custo);
+  const p = novoPredio(e, tipo, x, y); if (porqueNaoCabe(e, p)) return nao('Não cabe aqui.');
+  e.dinheiro -= d.custo; e.predios.push(p); if (d.insumo) e.prod[p.id] = prodNova(tipo); if (d.insumo === 'semente') e.insumos.semente += 5; mapaMudou(); return sim(`${d.nome} no lugar.`);
+}
+export function desconstruir(e: Estado, id: number, devolve: number) { e.predios = e.predios.filter((p) => p.id !== id); delete e.prod[id]; e.dinheiro += devolve; mapaMudou(); }
+export function enfeitar(e: Estado, tipo: TipoEnfeite, x: number, y: number): Resposta {
+  const d = ENFEITES[tipo]; if (e.dinheiro < d.custo) return falta(e, d.custo); const o = novoEnfeite(e, tipo, x, y); if (porqueNaoCabe(e, o)) return nao('Não cabe aqui.');
+  e.dinheiro -= d.custo; e.enfeites.push(o); return sim();
+}
+/** tira mato ou enfeite; de vez em quando aparece um objeto antigo */
+export function limpar(e: Estado, id: number): { achou: number | null } | null {
+  const o = e.enfeites.find((x) => x.id === id); if (!o) return null; e.enfeites = e.enfeites.filter((x) => x.id !== id);
+  if (!ENFEITES[o.tipo].mato) { e.dinheiro += Math.round(ENFEITES[o.tipo].custo / 2); return { achou: null }; }
+  e.limpezas++; if (e.limpezas % 5 === 2 && e.objetos < 10) { e.objetos++; return { achou: e.objetos - 1 }; } return { achou: null };
+}
+export function mover(e: Estado, o: { id: number; x: number; y: number; w: number; h: number }, x: number, y: number): Resposta { if (porqueNaoCabe(e, { ...o, x, y }, o.id)) return nao('Não cabe aqui.'); o.x = x; o.y = y; mapaMudou(); return sim(); }
+export function travaMelhoria(e: Estado, p: Predio): string | null {
+  if (p.nivel >= PREDIOS[p.tipo].max || (p.tipo === 'casa' && e.casa >= 2)) return 'No máximo desta versão';
+  if (p.tipo === 'casa' && e.nivel < CASA_OBRA2.nivel) return `Libera no nível ${CASA_OBRA2.nivel}`;
+  if (['granja', 'horta', 'criacao', 'milharal'].includes(p.tipo) && p.nivel + 1 > Math.max(2, e.nivel)) return `Libera no nível ${p.nivel + 1}`;
+  if (!lugarParaCrescer(e, p, p.nivel + 1)) return 'Falta espaço para crescer: precisa de 10 × 4 livres';
+  return null;
+}
+export function melhorar(e: Estado, p: Predio, avisos: Aviso[]): Resposta {
+  const t = travaMelhoria(e, p); if (t) return nao(t); const c = custoMelhoria(p); if (e.dinheiro < c) return falta(e, c);
+  const r = lugarParaCrescer(e, p, p.nivel + 1)!; e.dinheiro -= c; p.nivel++; const cresceu = r.w !== p.w; Object.assign(p, r); if (p.tipo === 'casa') { e.casa = 2; conferir(e, avisos); } mapaMudou();
+  if (cresceu) avisos.push({ tipo: 'cresceu', texto: `${PREDIOS[p.tipo].nome}: agora no estágio 2!`, n: p.id }); return sim(`${PREDIOS[p.tipo].nome} no nível ${p.nivel}`);
+}
+export const proximaExpansao = (e: Estado) => EXPANSOES[e.quadras.length - 1];
+export function comprarQuadra(e: Estado, q: number): Resposta {
+  const x = proximaExpansao(e); if (!x) return nao('As outras quadras chegam nas próximas versões.'); if (!vizinhasAVenda(e).includes(q)) return nao('Escolha uma quadra vizinha.');
+  if (e.nivel < x.nivel) return nao(`Libera no nível ${x.nivel}`); if (e.dinheiro < x.custo) return falta(e, x.custo);
+  e.dinheiro -= x.custo; e.quadras.push(q); nascerMato(e, q, () => e.proximo++, e.semente); mapaMudou(); return sim('Quadra nova. O mato veio de brinde.');
+}
+
+// ---------- equipe ----------
+export const custoContratar = (p: Predio) => Math.round(PREDIOS[p.tipo].custo * 0.8);
+export function candidatos(e: Estado, p: Predio): Funcionario[] {
+  const funcao = PREDIOS[p.tipo].funcao!; if (e.candidatos[p.tipo]) return e.candidatos[p.tipo];
+  const r = sorteio(e.semente * 7 + p.id * 13 + Math.floor(e.tempo / 1e3)), livre = NOMES_EQUIPE.filter((n) => !e.equipe.some((f) => f.nome === n)), i = (n: number) => Math.floor(r() * n);
+  return (e.candidatos[p.tipo] = [0, 1, 2].map((k) => { const nome = livre.splice(i(livre.length), 1)[0], ef = 1 + i(5), cu = 1 + i(5), f = /a$|e$/.test(nome) && nome !== 'Wilson' ? 'f' : 'm'; return { id: e.proximo++, nome, funcao, eficiencia: ef, cuidado: cu, preco: Math.max(1, Math.min(5, 9 - ef - cu)), fala: FALAS_EQUIPE[(k * 3 + i(8)) % 8], predio: p.id, visual: { ...VISUAL_PADRAO[f], pele: i(5), corCabelo: i(5), corCima: i(6), corBaixo: i(6), cabeca: i(4) - 1, corCabeca: 3, cima: i(2), calcado: i(2) } }; }));
+}
+export function contratar(e: Estado, p: Predio, id: number, avisos: Aviso[]): Resposta {
+  if (e.nivel < 4) return nao('Libera no nível 4'); if (funcionarioDe(e, p)) return nao('Já tem alguém aqui.'); const c = custoContratar(p); if (e.dinheiro < c) return falta(e, c);
+  const f = candidatos(e, p).find((x) => x.id === id); if (!f) return nao(''); e.dinheiro -= c; e.equipe.push({ ...f, predio: p.id }); delete e.candidatos[p.tipo]; const s = e.prod[p.id]; s.horas = 0; if (s.guardado >= 1) coletar(e, p, avisos); conferir(e, avisos); return sim(`${f.nome} já pegou o chapéu.`);
+}
+export function dispensar(e: Estado, id: number) { e.equipe = e.equipe.filter((f) => f.id !== id); }
+
+// ---------- casa ----------
+export const aconchego = (e: Estado) => e.moveis.filter((m) => m.x >= 0).reduce((t, m) => t + MOVEIS[m.tipo].bom, 0) + (e.casa - 1) * 5;
+export const bonusPasso = (e: Estado) => Math.min(0.12, Math.floor(aconchego(e) / 15) * 0.02);
+export function comprarMovel(e: Estado, tipo: string): Resposta { const m = MOVEIS[tipo]; if (e.dinheiro < m.custo) return falta(e, m.custo); e.dinheiro -= m.custo; e.moveis.push({ id: e.proximo++, tipo, x: -1, y: -1 }); return sim(`${m.nome} chegou.`); }

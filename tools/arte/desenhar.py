@@ -246,3 +246,5 @@ ic('roupa', lambda d: d.polygon([(4, 0), (9, 0), (13, 3), (11, 6), (10, 5), (10,
 ic('morro', lambda d: (d.polygon([(0, 13), (6, 3), (13, 13)], fill=fo), E(d, 8, 0, 12, 4, f=ouro)))
 ic('passo', lambda d: (E(d, 1, 4, 6, 12, f=B), E(d, 7, 0, 12, 8, f=B)))
 ic('sol', lambda d: (E(d, 3, 3, 10, 10, f=ouro), [d.line(c, fill=ouro2) for c in ((7, 0, 7, 1), (7, 12, 7, 13), (0, 7, 1, 7), (12, 7, 13, 7))]))
+
+im, d = novo(22, 24); d.rounded_rectangle((0, 0, 21, 19), 6, fill=hx('fff6e0')); d.polygon([(8, 19), (13, 19), (10, 23)], fill=hx('fff6e0')); d.line((4, 19, 7, 19), fill=hx('d9c8a0')); d.line((14, 19, 17, 19), fill=hx('d9c8a0')); salva('balao', contorna(im))

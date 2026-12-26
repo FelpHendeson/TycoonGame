@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { deTexto, novoJogo, novoPredio, paraTexto, type Estado } from '../src/core/estado';
+import * as R from '../src/core/regras';
+import * as M from '../src/core/mapa';
+import { ENCOMENDAS, EXPANSOES, PREDIOS } from '../src/data/catalogo';
+
+let e: Estado, av: R.Aviso[];
+const H = 3600e3, correr = (h: number, ausente = false) => { for (let i = 0; i < h * 60; i++) R.passo(e, 60e3, ausente, av); };
+const granja = () => R.predio(e, 'granja')!;
+beforeEach(() => { e = novoJogo(3); av = []; R.mapaMudou(); });
+
+describe('mapa', () => {
+  test('comeca com tudo ligado e uma quadra', () => { expect(M.ligados(e).size).toBe(4); expect(M.comRuas(M.QUADRA_INICIAL)).toEqual({ x: 48, y: 96, w: 26, h: 26 }); expect(M.TAM).toBe(122); });
+  test('cortar o caminho isola so quem ficou do outro lado e nada se perde', () => {
+    e.prod[granja().id].guardado = 20;
+    for (const x of [62, 63]) for (const y of [108, 109]) e.caminhos.delete(M.idx(x, y)); R.mapaMudou();
+    const l = M.ligados(e); expect(l.has(R.predio(e, 'garagem')!.id)).toBe(false); expect(l.has(granja().id)).toBe(true);
+    e.caminhos.clear(); R.mapaMudou(); correr(1); expect(e.prod[granja().id].guardado).toBe(20);
+  });
+  test('ligar a porteira acha um caminho que funciona', () => {
+    e.enfeites = []; const p = novoPredio(e, 'horta', 52, 99); expect(M.porqueNaoCabe(e, p)).toBeNull(); e.predios.push(p);
+    const c = M.caminhoAte(e, p)!; expect(c.length).toBeGreaterThan(0); c.forEach((b) => { expect(M.livreParaCaminho(e, b % 122, Math.floor(b / 122))).toBe(true); e.caminhos.add(b); }); expect(M.ligados(e).has(p.id)).toBe(true);
+  });
+  test('nao constroi fora, em cima de caminho nem na porteira', () => { const t = (x: number, y: number) => M.porqueNaoCabe(e, { x, y, w: 4, h: 4 }); expect(t(40, 110)).toBe('fora'); expect(t(59, 112)).not.toBeNull(); expect(t(60, 118)).toBe('porteira'); });
+  test('marcar e dividir a quadra bate com as ruas', () => { expect(M.ruasDaQuadra(M.QUADRA_INICIAL, 1).length).toBe(26 * 26 - 22 * 22); const r = M.ruasDaQuadra(M.QUADRA_INICIAL, 4); expect(r).toContain(M.idx(60, 100)); expect(26 * 26 - r.length).toBe(400); });
+  test('quadras: tres expansoes vizinhas', () => { e.nivel = 6; e.dinheiro = 1e6; expect(R.comprarQuadra(e, 0).ok).toBe(false); for (let i = 0; i < 3; i++) expect(R.comprarQuadra(e, M.vizinhasAVenda(e)[0]).ok).toBe(true); expect(e.quadras.length).toBe(4); expect(e.dinheiro).toBe(1e6 - EXPANSOES.reduce((a, b) => a + b.custo, 0)); expect(R.comprarQuadra(e, M.vizinhasAVenda(e)[0]).ok).toBe(false); });
+});
+
+describe('producao', () => {
+  test('sem funcionario junta uma hora e para', () => { const p = granja(); e.insumos.racao = 100; e.prod[p.id].guardado = 0; correr(5); expect(e.prod[p.id].guardado * 9.1).toBeCloseTo(900, 0); R.coletar(e, p, av); expect(e.estoque.ovo).toBe(98); });
+  test('sem racao rende metade e nunca fica negativo', () => { e.insumos.racao = 0; e.prod[granja().id].guardado = 0; correr(1); expect(e.prod[granja().id].guardado * 9.1).toBeCloseTo(450, 0); expect(e.insumos.racao).toBe(0); expect(e.dinheiro).toBe(1200); });
+  test('a racao custa 30% do que a granja produz', () => { expect(R.consumo(e, granja()) * 130).toBeCloseTo(0.3 * (900 / 0.7), 5); });
+  test('melhoria segue a formula e o estagio 2 precisa de espaco', () => {
+    e.enfeites = []; e.nivel = 6; e.dinheiro = 1e6; const p = granja(); expect(R.custoMelhoria(p)).toBe(490); for (let i = 0; i < 3; i++) R.melhorar(e, p, av); expect([p.nivel, p.w]).toEqual([4, 10]);
+    expect(R.rendaBase('granja', 4)).toBe(2250); const outro = novoJogo(3); outro.nivel = 6; outro.dinheiro = 1e6; const g = R.predio(outro, 'granja')!; g.nivel = 3; outro.predios.push(novoPredio(outro, 'horta', 66, 110)); expect(R.melhorar(outro, g, av).ok).toBe(false); expect(g.nivel).toBe(3);
+  });
+  test('funcionario guarda no paiol, recebe 20% e respeita o limite com o jogo fechado', () => {
+    const p = granja(); e.nivel = 4; e.dinheiro = 1e4; e.insumos.racao = 1e4; const c = R.candidatos(e, p)[0]; Object.assign(c, { eficiencia: 3, preco: 3 }); expect(R.contratar(e, p, c.id, av).ok).toBe(true); expect(e.dinheiro).toBe(1e4 - 648);
+    e.estoque = {}; correr(30, true); expect(e.estoque.ovo! * 9.1).toBeCloseTo(8 * 900 * 0.8, -1);
+  });
+  test('adubo e fertilizante somam 32%', () => { e.enfeites = []; e.nivel = 6; e.dinheiro = 1e4; expect(R.construir(e, 'horta', 52, 98).ok).toBe(true); M.caminhoAte(e, R.predio(e, 'horta')!)!.forEach((b) => e.caminhos.add(b)); R.mapaMudou(); const p = R.predio(e, 'horta')!, a = R.ritmo(e, p).porHora; Object.assign(e.prod[p.id], { adubo: true, fertilizante: true }); e.insumos.adubo = e.insumos.fertilizante = 5; expect(R.ritmo(e, p).porHora / a).toBeCloseTo(1.32); });
+});
+
+describe('criacao', () => {
+  const abrir = () => { e.nivel = 3; e.predios.push(novoPredio(e, 'criacao', 62, 98)); M.caminhoAte(e, R.predio(e, 'criacao')!)!.forEach((b) => e.caminhos.add(b)); e.insumos.racao = 1e5; R.mapaMudou(); };
+  beforeEach(() => { e.enfeites = []; abrir(); });
+  test('choca em 2 h, pergunta o destino e so cria tres lotes', () => { correr(2.1); expect(av.some((a) => a.tipo === 'ninhada')).toBe(true); expect(e.lotes[0].pedir).toBe('pintinho'); correr(30); expect(e.lotes.length).toBe(3); expect(R.decidirLote(e, e.lotes[0].id, 'separar', av).ok).toBe(true); expect(e.estoque.adulto).toBe(12); });
+  test('destino automatico rende perto do catalogo', () => { e.destino = 'frango'; correr(48); const v = (e.estoque.frango ?? 0) * 400 + (e.estoque.franga ?? 0) * 450; expect(v / 48).toBeGreaterThan(1500); expect(v / 48).toBeLessThan(2200); });
+  test('frangas vao para a granja ate as vagas acabarem', () => { e.destino = 'botar'; correr(20); expect(e.prod[granja().id].extras).toBe(2); expect(R.vagasLivres(e)).toBe(0); });
+  test('sem galo nao nasce nada', () => { e.galos = 0; correr(5); expect(e.lotes.length).toBe(0); });
+});
+
+describe('vendas', () => {
+  test('cotacao desconta combustivel e respeita dez cargas', () => { e.nivel = 3; e.estoque = { ovo: 1000 }; const v = R.vendas(e), p = v.find((x) => x.cliente.id === 'padaria')!; expect(p.itens.ovo).toBe(400); expect(p.sobra).toBeCloseTo(400 * 13 * 1.1 - 16); expect(v[0].cliente.id).toBe('busca'); });
+  test('viagem paga na volta e traz insumo sem frete, uma por vez', () => { e.estoque = { ovo: 400 }; expect(R.vender(e, 'padaria', undefined, { tipo: 'racao', n: 5 }).ok).toBe(true); expect(e.dinheiro).toBe(1200 - 650); expect(e.estoque.ovo).toBe(0); e.estoque.ovo = 40; expect(R.vender(e, 'padaria').ok).toBe(false); const r = e.insumos.racao; for (let i = 0; i < 2; i++) R.passo(e, 60e3, true, av); expect(e.viagem).toBeNull(); expect(e.dinheiro).toBeCloseTo(550 + 5704); expect(e.insumos.racao).toBeGreaterThan(r + 4); });
+  test('encomenda paga acima e aceita ovo caipira', () => { correr(0.1); expect(ENCOMENDAS[e.encomendas[0].i].quem).toBe('Dona Zuleide'); e.estoque = { ovo: 5, caipira: 10 }; expect(R.entregar(e, 0).ok).toBe(true); expect(e.dinheiro).toBe(1200 + 203); expect(e.estoque.caipira).toBe(3); });
+  test('compra automatica nunca cria divida', () => { e.nivel = 4; e.dinheiro = 700; R.contratar(e, granja(), R.candidatos(e, granja())[0].id, av); e.autoCompra = { racao: 50 }; correr(10); expect(e.dinheiro).toBeGreaterThanOrEqual(0); });
+});
+
+describe('eventos e volta', () => {
+  test('o primeiro teiu sempre perde e depois leva no maximo 10%', () => { e.prod[granja().id].guardado = 100; expect(R.ataqueTeiu(e, false, av)).toBe(0); for (let i = 0; i < 20; i++) { e.prod[granja().id].guardado = 100; expect(R.ataqueTeiu(e, false, av)).toBeLessThanOrEqual(10); } expect(R.ataqueTeiu(e, true, av)).toBe(0); });
+  test('relogio atrasado nao da nem tira nada', () => { e.salvoEm = 10 * H; const a = paraTexto(e); expect(R.voltar(e, 5 * H)).toBeNull(); expect(JSON.parse(paraTexto(e)).dinheiro).toBe(JSON.parse(a).dinheiro); });
+  test('ausencia enorme termina rapido e respeita o limite', () => { e.salvoEm = 0; e.insumos.racao = 500; const t = performance.now(), r = R.voltar(e, 400 * 24 * H)!; expect(r.horas).toBe(72); expect(r.cheio).toBe(true); expect(performance.now() - t).toBeLessThan(500); });
+  test('niveis, premio e conquista', () => { R.ganharXp(e, 200, av); expect(e.nivel).toBe(3); expect(e.dinheiro).toBe(1200 + 400 + 600); R.coletar(e, granja(), av); expect(e.conquistas).toContain('ovo1'); });
+});
+
+describe('salvamento', () => {
+  test('ida e volta sem perder nada', () => { correr(3); const t = paraTexto(e); expect(paraTexto(deTexto(t))).toBe(t); });
+  test('save antigo sem campos novos abre com valores padrao', () => { const d = JSON.parse(paraTexto(e)); delete d.opcoes; delete d.objetos; delete d.lotes; const n = deTexto(JSON.stringify(d)); expect(n.opcoes.som).toBe(0.8); expect(n.lotes).toEqual([]); });
+  test('recusa texto que nao e fazenda e versao mais nova', () => { expect(() => deTexto('{}')).toThrow(); expect(() => deTexto('oi')).toThrow(); const d = JSON.parse(paraTexto(e)); d.v = 99; expect(() => deTexto(JSON.stringify(d))).toThrow(/mais nova/); });
+});
+
+test('ritmo da 0.1: quem joga direito chega ao nivel 5 em poucas horas e nunca fica sem dinheiro', () => {
+  e.enfeites = []; const marcos: string[] = []; let t = 0;
+  while (e.nivel < 5 && t < 40 * 60) {
+    R.passo(e, 60e3, false, av); t++;
+    if (t % 5 === 0) for (const p of e.predios) R.coletar(e, p, av);
+    if (e.insumos.racao < 5 && !e.entregas.length) R.comprarInsumo(e, 'racao', 5); if (R.predio(e, 'horta') && e.insumos.semente < 5 && !e.entregas.some((x) => x.tipo === 'semente')) R.comprarInsumo(e, 'semente', 5);
+    for (const o of [...e.encomendas]) R.entregar(e, o.i); const v = R.vendas(e).filter((x) => !x.trava); const boa = v.find((x) => x.cliente.id === 'feira') ?? v.find((x) => x.cliente.id === 'padaria') ?? v[0]; if (boa && t % 5 === 0) R.vender(e, boa.cliente.id);
+    for (const [k, x, y] of [['horta', 56, 98], ['criacao', 62, 98]] as const) if (!R.predio(e, k) && R.construir(e, k, x, y).ok) { M.caminhoAte(e, R.predio(e, k)!)?.forEach((b) => e.caminhos.add(b)); R.mapaMudou(); if (k === 'criacao') e.destino = 'frango'; marcos.push(`${k} ${t}min`); }
+    const m = [...e.predios].filter((p) => PREDIOS[p.tipo].renda && !R.travaMelhoria(e, p)).sort((a, b) => R.custoMelhoria(a) - R.custoMelhoria(b))[0]; if (m && e.dinheiro > R.custoMelhoria(m) + 900) { R.melhorar(e, m, av); marcos.push(`${m.tipo}${m.nivel} ${t}`); }
+    if (av.some((a) => a.tipo === 'nivel')) { marcos.push(`NIVEL ${e.nivel} ${t}min`); av.length = 0; }
+    expect(e.dinheiro).toBeGreaterThanOrEqual(0);
+  }
+  console.log(marcos.join(' | ')); expect(e.nivel).toBe(5); expect(t).toBeLessThan(6 * 60);
+});
