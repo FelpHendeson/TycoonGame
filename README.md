@@ -3,7 +3,7 @@
 Tycoon de fazenda brasileira em pixel art, para Android e web. Phaser 4, TypeScript, Vite e Capacitor.
 
 - **Jogar na web:** <https://magnata-das-fazendas.vercel.app>
-- **Baixar o APK de teste:** última execução com sucesso em [Actions](https://github.com/FelpHendeson/TycoonGame/actions/workflows/apk.yml), em Artifacts, com login no GitHub.
+- **Baixar o APK de teste:** aba [Releases](https://github.com/FelpHendeson/TycoonGame/releases), a versão mais nova. O APK de cada envio também fica em [Actions](https://github.com/FelpHendeson/TycoonGame/actions/workflows/apk.yml), em Artifacts, com login no GitHub.
 - **Rodar na web:** `npm install` e `npm run dev`.
 - **Testes:** `npm test`. **Tipos e build:** `npm run build`.
 - **APK:** o GitHub Actions monta a cada envio em `versao/**` e `main`. Uma tag `v0.1.0` publica a versão com o texto de `notas/0.1.0.md`.
