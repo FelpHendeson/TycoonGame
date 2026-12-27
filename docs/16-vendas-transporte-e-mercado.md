@@ -58,7 +58,7 @@ Cada cliente tem uma ficha: o que compra, preço, distância, quantidade por vez
 | Atacado | 100% | 10 min | tudo, a partir de 60 cargas |
 | Exportação | 180% | 30 min | só marca própria, nível 44 |
 
-A porcentagem é sobre o preço base do produto.
+A porcentagem é sobre o preço base do produto. **Rúcula** só vende na Feira, nas encomendas e no caminhão da cooperativa.
 
 ### O que compensa mais
 
@@ -93,7 +93,10 @@ Quem fica só com ovos, leite, lã, lavoura e turismo chega ao fim do jogo do me
 
 ## Encomendas e contratos
 
-- **Encomenda:** três no quadro. Pagam de 30% a 60% acima, sem punição por recusar.
+- **Encomenda:** três no quadro. Pagam de 30% a 60% acima, sem punição por recusar. Só pede o que a fazenda já produz.
+- **Tamanho do pedido:** acompanha a produção da fazenda. Pequeno leva 10 minutos, médio 30 e grande 1 hora e meia. Os grandes dão também um móvel.
+- **Guardar:** separa no paiol o que o pedido precisa, para a venda comum não levar.
+- **Caminhão da cooperativa:** do nível 4 em diante, vem uma vez por dia e fica 20 horas na porteira. São de 6 a 9 caixas, de uns 45 minutos de produção cada. Cada uma paga 25% acima, na hora. Completar todas dá mais 30% e um prêmio. Ir embora incompleto não tem castigo.
 - **Contrato:** a partir do nível 18, entrega diária por 7 dias, com bônus no fim. Falhar só perde o bônus.
 - **Marca própria:** no nível 44, o jogador escolhe nome e rótulo.
 
@@ -105,7 +108,7 @@ Quem fica só com ovos, leite, lã, lavoura e turismo chega ao fim do jogo do me
 
 ## Na versão 0.1
 
-Caminhonete velha, garagem, cinco clientes (busca na fazenda, Dona Zuleide, padaria, feira e abatedouro do bairro), encomendas e compra de insumos. Confiança, preço que se mexe e o segundo veículo entram na 0.2.
+Caminhonete velha, garagem, cinco clientes (busca na fazenda, Dona Zuleide, padaria, feira e abatedouro do bairro), encomendas, caminhão da cooperativa e compra de insumos. Confiança, preço que se mexe e o segundo veículo entram na 0.2.
 
 ## Para onde vai o dinheiro
 

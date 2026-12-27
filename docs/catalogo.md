@@ -5,10 +5,10 @@ Preços e rendas de partida, no nível 1 de cada prédio. As fórmulas estão na
 | Nível | Produção | Fase | Tipo | O que vende | Custo para abrir (R$) | Renda por hora (R$) | Funcionário | Versão | Observação |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Granja: ovos | 1 Chegada | Animal | ovos | 810 | 900 | Granjeiro | 0.1 | As 10 galinhas já estão no terreno. O custo é consertar o galinheiro. |
-| 2 | Horta de alface | 1 Chegada | Lavoura | alface | 1.400 | 1.300 | Agricultor | 0.1 | Cada horta planta uma cultura só. |
-| 3 | Horta de rúcula | 1 Chegada | Lavoura | rúcula | 1.900 | 1.450 | Agricultor | 0.1 | |
+| 2 | Horta de alface | 1 Chegada | Lavoura | alface | 1.400 | 1.500 | Agricultor | 0.1 | Cada horta planta uma cultura só. Enche em 30 minutos. |
+| 3 | Horta de rúcula | 1 Chegada | Lavoura | rúcula | 1.900 | 1.800 | Agricultor | 0.1 | Poucos compram. Regra na 16. |
 | 3 | Granja: criação | 1 Chegada | Animal | pintinho, frango e galinha, sempre vivos | 2.400 | 1.800 | Granjeiro | 0.1 | Segundo cercado, com galo. Reprodução opcional. Abatedouro é só um dos clientes. Regras nas páginas 16 e 20. |
-| 4 | Horta de couve | 1 Chegada | Lavoura | couve | 3.000 | 1.900 | Agricultor | 0.1 | |
+| 4 | Horta de couve | 1 Chegada | Lavoura | couve | 2.400 | 1.700 | Agricultor | 0.1 | Enche em 4 horas. |
 | 5 | Milharal | 2 Sítio | Lavoura | milho | 4.200 | 2.600 | Agricultor | 0.1 | Vira ração própria e barateia os animais. |
 | 7 | Pomar | 2 Sítio | Lavoura | banana, manga e laranja | 7.300 | 3.700 | Pomareiro | 0.2 |  |
 | 8 | Apiário | 2 Sítio | Animal | mel e própolis | 13.000 | 5.200 | Pomareiro | 0.2 | Melhora pomar e horta por perto. |

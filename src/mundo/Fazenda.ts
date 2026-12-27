@@ -21,7 +21,7 @@ const mistura = (x: number, y: number) => (((x * 73856093) ^ (y * 19349663)) >>>
 export class Fazenda extends Phaser.Scene {
   private grama!: Camada; private terra!: Camada; private roca!: Camada; private mata!: Camada; private detalhes: Img[] = []; private grade!: Phaser.GameObjects.Graphics; private fantasma!: Phaser.GameObjects.Graphics; private marca!: Phaser.GameObjects.Graphics; private fantasmaImg!: Img; private mudas: Img[] = []; private escondido = -1;
   private vistas = new Map<number, Vista>(); private enfeites = new Map<number, Img>(); private floresta: Img[] = []; private placas: { q: number; i: Img }[] = []; private solidos: M.Ret[] = [];
-  jogador!: Boneco; private jussara!: Boneco; private anselmo!: Boneco; private equipe = new Map<number, Boneco>(); private cachorro: Bicho | null = null; private caminhonete!: Img; private viajando = false;
+  jogador!: Boneco; private jussara!: Boneco; private anselmo!: Boneco; private equipe = new Map<number, Boneco>(); private cachorro: Bicho | null = null; private caminhonete!: Img; private coop!: Img; private viajando = false;
   private teiu: { s: Spr; foge: boolean; pronto: boolean; cao: boolean } | null = null; private lagartas: Img[] = []; /** quantos passos o jogador aproximou (ou afastou) em cada modo */ private zoom = { gestor: 0, fazendeiro: 0 }; private solta = false; private embalo = { x: 0, y: 0 };
   private toque: { x: number; y: number; cx: number; cy: number; ux: number; uy: number; ut: number; tipo: 'camera' | 'obra' | 'caminho'; bloco?: { x: number; y: number }; off?: { x: number; y: number }; agora: Ponto } | null = null;
   private previa: number[] = []; private relogio = 0; private passos = 0; perto: Perto | null = null;
@@ -35,7 +35,7 @@ export class Fazenda extends Phaser.Scene {
     this.grade = this.add.graphics().setDepth(-5); this.marca = this.add.graphics().setDepth(98990); this.fantasma = this.add.graphics().setDepth(99990); this.fantasmaImg = this.img(0, 0, 'coop-1').setAlpha(0.75).setVisible(false).setDepth(99991);
     for (const [k, f] of [['teiu', 6], ['cachorro', 8]] as const) this.anims.create({ key: k, frames: [{ key: 'a', frame: k + '-0' }, { key: 'a', frame: k + '-1' }], frameRate: f, repeat: -1 });
     this.jogador = this.boneco('jogador', jogo.e.visual, 61, 113); this.jussara = this.boneco('jussara', JUSSARA, 59, 114.6); this.anselmo = this.boneco('anselmo', ANSELMO, 66.5, 107.5);
-    this.caminhonete = this.img(0, 0, 'caminhonete-lado-0');
+    this.caminhonete = this.img(0, 0, 'caminhonete-lado-0'); this.coop = this.img((M.PORTEIRA.x + 6) * B, (M.TAM - 1) * B + 10, 'caminhonete-lado-1').setTint(0x9fe0a0).setVisible(false).setDepth((M.TAM - 1) * B + 10);
     gestos(this.game.canvas, { desce: (p) => this.desce(p), arrasta: (p) => this.arrasta(p), solta: (p, m) => this.soltar(p, m), segura: (p) => this.segura(p), cancela: () => { this.toque = null; this.previa = []; this.obra(); }, dois: (c, d, k) => this.doisDedos(c, d, k), roda: (p, d) => { if (!jogo.parado) this.mudaZoom(d > 0 ? -1 : 1, p); } });
     jogo.on('mapa', () => this.mapa()); jogo.on('modo', () => { this.solta = false; this.modo(); }); jogo.on('obra', () => this.obra()); jogo.on('visual', () => this.visual()); jogo.on('mudou', () => this.atualizar());
     jogo.on('voou', (x, bx, by, i) => this.voar(x, bx * B, by * B, i)); jogo.on('teiu', () => this.chegaTeiu()); jogo.on('sel', () => this.marcar()); jogo.on('viagem', (v) => (v === 'saiu' ? this.sair() : this.voltar()));
@@ -127,10 +127,11 @@ export class Fazenda extends Phaser.Scene {
     const e = jogo.e, lig = R.ligadosDe(e); this.predios();
     for (const p of e.predios) {
       const v = this.vistas.get(p.id)!, s = e.prod[p.id], ok = lig.has(p.id) || p.tipo === 'casa', cor = ok ? 0xffffff : 0x8a8a8a; [...v.objs, ...v.plantas, ...v.bichos.map((b) => b.s)].forEach((o) => { if (o.tintTopLeft !== cor) o.setTint(cor); });
-      if (v.plantas.length) { const r = R.ritmo(e, p).porHora, parte = R.funcionarioDe(e, p) ? ((e.tempo / 600e3) % 1) : Math.min(1, s.guardado / Math.max(1, r)), k = ehHorta(p.tipo) ? p.tipo : 'milho', ch = k + Math.floor(parte * 6); if (v.planta !== ch) { v.planta = ch; v.plantas.forEach((i, n) => i.setFrame(`${k}-${Math.max(0, Math.min(2, Math.floor(parte * 3 + ((n * 7) % 5) / 6)))}`)); } }
+      if (v.plantas.length) { const r = R.ritmo(e, p).porHora, parte = R.funcionarioDe(e, p) ? ((e.tempo / 600e3) % 1) : Math.min(1, s.guardado / Math.max(1, r * R.horasDeposito(e, p))), k = ehHorta(p.tipo) ? p.tipo : 'milho', ch = k + Math.floor(parte * 6); if (v.planta !== ch) { v.planta = ch; v.plantas.forEach((i, n) => i.setFrame(`${k}-${Math.max(0, Math.min(2, Math.floor(parte * 3 + ((n * 7) % 5) / 6)))}`)); } }
       const sim = R.simbolo(e, p), b = sim === 'colher' ? ITENS[R.itemDe(e, p)].icone : sim ? { cortado: 'i-cortado', praga: 'lagarta', decidir: 'i-alerta', insumo: 'i-alerta' }[sim] : '';
       if (b !== v.tipoBalao) { v.tipoBalao = b; v.balao.setVisible(!!b); v.icone.setVisible(!!b); if (b) v.icone.setFrame(b); }
     }
+    this.coop.setVisible(!!e.coop);
     const g = R.predio(e, 'garagem'); if (g && !this.viajando) this.caminhonete.setVisible(!e.viagem).setFrame('caminhonete-lado-0').setPosition(g.x * B + 30, (g.y + g.h) * B + 1).setDepth((g.y + g.h) * B);
     if (g) this.anselmo.s.setVisible(!e.viagem && !this.viajando).setPosition(g.x * B + 58, (g.y + g.h) * B + 4).setDepth((g.y + g.h) * B + 4);
     const c = R.predio(e, 'casa')!; this.jussara.area = { x: c.x * B - 4, y: (c.y + 4) * B + 6, w: 60, h: 14 };
@@ -260,6 +261,7 @@ export class Fazenda extends Phaser.Scene {
     if (this.teiu && !this.teiu.foge && Math.hypot(this.teiu.s.x - w.x, this.teiu.s.y - 4 - w.y) < 20) { this.espanta(); return; }
     const l = this.lagartas.find((i) => Math.hypot(i.x - w.x, i.y - 3 - w.y) < 14); if (l) { this.cataUma(l); return; }
     if (Math.abs(this.jussara.s.x - w.x) < 11 && w.y < this.jussara.s.y + 3 && w.y > this.jussara.s.y - 40) { jogo.emit('fala', 'dica', ''); return; }
+    if (jogo.e.coop && Math.abs(this.coop.x - w.x) < 30 && w.y < this.coop.y + 4 && w.y > this.coop.y - 38) { jogo.emit('vender'); return; }
     if (dentro) { if (R.simbolo(jogo.e, dentro) === 'colher' && jogo.coletar(dentro)) jogo.escolher(null); else jogo.emit('selecionar', dentro); return; }
     if (jogo.sel) { jogo.escolher(null); return; }
     if (jogo.modo === 'gestor' && !M.meu(jogo.e, bx, by)) { const k = M.quadraDe(bx, by); if (M.vizinhasAVenda(jogo.e).includes(k)) jogo.emit('quadra', k); }
@@ -303,11 +305,11 @@ export class Fazenda extends Phaser.Scene {
 
   // ---------- teiu ----------
   private chegaTeiu() {
-    const g = R.predio(jogo.e, 'granja'); if (!g) { jogo.teiuSolto = false; return; } const r = M.comRuas(M.quadraDe(g.x + 2, g.y + 2)), esquerda = Math.random() < 0.5, s = this.add.sprite((esquerda ? r.x - 3 : r.x + r.w + 3) * B, (r.y + r.h - 4) * B, 'a', 'teiu-0').setOrigin(0.5, 1).setScale(ARTE).play('teiu'); this.teiu = { s, foge: false, pronto: false, cao: false }; tocar('teiu');
+    const g = R.alvoTeiu(jogo.e); if (!g) { jogo.teiuSolto = false; return; } const r = M.comRuas(M.quadraDe(g.x + 2, g.y + 2)), esquerda = Math.random() < 0.5, s = this.add.sprite((esquerda ? r.x - 3 : r.x + r.w + 3) * B, (r.y + r.h - 4) * B, 'a', 'teiu-0').setOrigin(0.5, 1).setScale(ARTE).play('teiu'); this.teiu = { s, foge: false, pronto: false, cao: false }; tocar('teiu');
     jogo.emit('aviso', jogo.e.teius ? 'Um teiú está indo para a granja! Toque nele para espantar.' : '"Aquilo é um teiú. Ele acha que o galinheiro é restaurante." Toque nele!', 'ruim');
   }
   private andaTeiu(dt: number) {
-    const t = this.teiu!, g = R.predio(jogo.e, 'granja'), s = t.s, ax = t.foge || !g ? s.x + (s.flipX ? -99 : 99) : g.x * B + 30, ay = t.foge || !g ? s.y + 20 : (g.y + g.h) * B + 4, dx = ax - s.x, dy = ay - s.y, d = Math.hypot(dx, dy), v = t.foge ? 110 : 20; s.setDepth(s.y);
+    const t = this.teiu!, g = R.alvoTeiu(jogo.e), s = t.s, ax = t.foge || !g ? s.x + (s.flipX ? -99 : 99) : g.x * B + 30, ay = t.foge || !g ? s.y + 20 : (g.y + g.h) * B + 4, dx = ax - s.x, dy = ay - s.y, d = Math.hypot(dx, dy), v = t.foge ? 110 : 20; s.setDepth(s.y);
     if (!t.foge) s.setFlipX(dx < 0); s.x += (dx / d) * v * dt; s.y += (dy / d) * v * dt;
     if (jogo.e.cachorro && this.cachorro && !t.foge && d < 90 && !t.pronto) { t.pronto = true; if (Math.random() < 0.7) { t.cao = true; tocar('latido'); } }
     if (t.cao && this.cachorro) { const c = this.cachorro.s, cx = s.x - c.x, cy = s.y - c.y, k = Math.hypot(cx, cy); c.play('cachorro', true).setFlipX(cx < 0).setDepth(c.y); c.x += (cx / (k || 1)) * 95 * dt; c.y += (cy / (k || 1)) * 95 * dt; if (k < 16 && !t.foge) this.espanta(jogo.e.cachorro!); }

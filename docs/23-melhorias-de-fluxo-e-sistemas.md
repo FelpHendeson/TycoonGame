@@ -1,10 +1,10 @@
 # 23. Melhorias de fluxo e sistemas
 
-**Proposta de 27/12/2026, esperando o Felipe escolher.** Ele pediu para aproveitar aspectos e mecânicas de outros jogos de construção e fazenda, sem descartar nenhum por não ser tycoon. Esta página diz o que trazer de cada um, em que ordem, e o que deixar de fora.
+**Situação em 27/12/2026:** o Felipe pediu para aproveitar aspectos e mecânicas de outros jogos de construção e fazenda, sem descartar nenhum por não ser tycoon, e escolheu fazer as melhorias de 1 a 4. Elas entram na 0.1.5. As de 5 a 9 continuam como proposta.
 
-O toque nas construções (coletar ou abrir opções) e uma cultura por construção já estão em andamento e não se repetem aqui.
+O toque nas construções (coletar ou abrir opções) e uma cultura por construção entraram na 0.1.4 e não se repetem aqui.
 
-## Onde o jogo trava hoje
+## Onde o jogo travava na 0.1.3
 
 Medido com um jogador simulado sobre as regras da 0.1.3. Ele joga sem errar, então uma pessoa de verdade demora mais.
 
@@ -32,17 +32,17 @@ Medido com um jogador simulado sobre as regras da 0.1.3. Ele joga sem errar, ent
 | 8 | Escolher um caminho a cada nível | Cities: Skylines II | médio | 0.3 |
 | 9 | Concurso anual da região | Kairosoft | médio | 0.3, com o ranking |
 
-As quatro primeiras resolvem o que trava hoje e quase não pedem desenho novo. Todos os números abaixo são ponto de partida.
+As quatro primeiras resolvem o que travava e quase não pedem desenho novo.
 
 ### 1. A casa libera mais prédios do mesmo tipo
 
-No Clash of Clans, o Centro da Vila decide quantas construções de cada tipo você pode ter. Aqui esse papel fica com a casa, que hoje só dá velocidade ao andar.
+No Clash of Clans, o Centro da Vila decide quantas construções de cada tipo você pode ter. Aqui esse papel fica com a casa, que antes só dava velocidade ao andar.
 
-- Reformar a casa libera a **segunda** granja e a segunda construção de cada lavoura. Cada obra seguinte libera mais uma.
+- Reformar a casa libera a **segunda** granja e a segunda construção de cada lavoura. Na 0.1 só existe essa obra, então o limite é dois.
 - A segunda custa o dobro da primeira.
-- O nível 6 passa de 210 mil para 100 mil de experiência.
-- No simulador, com as duas mudanças, **sempre há algo para comprar até o nível 6**. Ele chega em cerca de 9 horas jogando direto, ou em 40 horas entrando 3 vezes por dia.
-- Falta refazer a conta depois que cada cultura virar uma construção, e ajustar os níveis seguintes na página 03.
+- O nível 6 passou de 210 mil para 150 mil de experiência.
+- No simulador, com as duas mudanças, **sempre há algo para comprar até o nível 6**. Ele chega em cerca de 8 horas jogando direto, ou em 40 horas entrando 3 vezes por dia. Com 200 mil, as compras acabavam antes.
+- Falta conferir os níveis 7 em diante na página 03 quando eles forem programados.
 
 ### 2. Encomendas que crescem, e o caminhão grande
 
@@ -50,7 +50,7 @@ No Hay Day, o quadro de pedidos é a principal razão para produzir coisas difer
 
 - A quantidade pedida acompanha o que a fazenda produz: pequena (uns 10 minutos de produção), média (30) e grande (1 hora e meia).
 - Pede só o que o jogador já consegue produzir, com um item difícil de vez em quando.
-- Paga de 30% a 60% acima, como hoje, e as maiores dão também um enfeite, móvel ou roupa.
+- Paga de 30% a 60% acima, como hoje, e as grandes dão também um móvel.
 - **Caminhão da cooperativa:** uma vez por dia chega um pedido de 6 a 9 caixas. Enche-se uma de cada vez. Cada caixa paga na hora, e completar tudo dá um prêmio. Ir embora incompleto não tem castigo.
 
 ### 3. Lista "O que fazer agora" e avisos nos botões
@@ -59,18 +59,19 @@ O menu de construção do Clash of Clans lista as melhorias possíveis, e tocar 
 
 - Tocar na meta, no alto da tela, abre uma lista curta: o que está parado, o que está pronto e o que já dá para melhorar.
 - Tocar em uma linha leva a câmera até lá, com as opções abertas.
-- Uma bolinha com número aparece em Vender (encomenda pronta), Insumos (acaba em menos de 30 minutos) e Equipe (prédio sem ninguém).
-- "Repor tudo" em Insumos compra o que falta com um toque.
+- Uma bolinha com número aparece em Vender (encomenda ou caixa pronta), Insumos (acaba em menos de 30 minutos) e Equipe (prédio sem ninguém).
+- "Repor tudo" em Insumos compra com um toque o que falta para 4 horas. Se o dinheiro não dá, oferece menos horas.
+- A primeira reforma da casa sobe na lista quando ela é o que impede o segundo prédio.
 
 ### 4. Cada cultura com um papel
 
-No Stardew Valley, as plantas se diferenciam por tempo, preço e época. Como cada cultura vai virar uma construção, cada uma precisa de um motivo para existir.
+No Stardew Valley, as plantas se diferenciam por tempo, preço e época. Como cada cultura virou uma construção, cada uma precisa de um motivo para existir.
 
 | Cultura | Papel | Como funciona |
 | --- | --- | --- |
-| Alface | para quem está jogando | mais barata, enche em 30 minutos e rende 15% a mais |
-| Couve | para quem vai sair | enche em 4 horas sem funcionário e rende 10% a menos |
-| Rúcula | para vender bem | vale 25% a mais, mas só a Feira e as encomendas compram |
+| Alface | para quem está jogando | mais barata, enche em 30 minutos e rende R$ 1.500 por hora |
+| Couve | para quem vai sair | enche em 4 horas sem funcionário e rende R$ 1.700 por hora |
+| Rúcula | para vender bem | rende R$ 1.800 por hora, mas só a Feira, as encomendas e a cooperativa compram |
 | Milho | para a própria fazenda | vira ração, como hoje |
 
 ### 5. Vizinhança que ajuda, com mapa colorido

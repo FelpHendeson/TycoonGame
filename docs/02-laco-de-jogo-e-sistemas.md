@@ -69,6 +69,7 @@ Uma construção está **ligada** quando um lado dela encosta em um caminho que 
 Cada produção é um prédio com nível de 1 a 10.
 
 - Subir de nível aumenta a produção. Nos níveis 4, 7 e 10 o prédio muda de estágio e **cresce de verdade no terreno**. Tamanhos abaixo.
+- A casa decide quantos prédios iguais cabem na fazenda. A primeira reforma libera a segunda granja e a segunda lavoura de cada tipo. Cada prédio repetido custa o dobro do anterior.
 - Um prédio guarda o que produziu até o depósito dele encher. Depois para e avisa.
 - Os de animais funcionam por lotes, com galo ou reprodutor, cercado ou pasto e destino para cada grupo. Regras na 20.
 - Os que transformam (queijaria, moinho, fábrica de conservas, casa de doces) usam o que outros produzem. Se faltar, avisam e indicam o que construir.

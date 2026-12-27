@@ -47,7 +47,7 @@ Partidas de 10 minutos, sempre comprando o que se paga mais rápido.
 | 3 | 150 | 22 | 320 milhões |
 | 4 | 2.200 | 26 | 830 milhões |
 | 5 | 6.300 | 30 | 2,3 bilhões |
-| 6 | 210 mil | 36 | 6,7 bilhões |
+| 6 | 150 mil | 36 | 6,7 bilhões |
 | 8 | 1,5 milhão | 40 | 13 bilhões |
 | 10 | 4,5 milhões | 45 | 26 bilhões |
 | 14 | 26 milhões | 50 | 42 bilhões |
@@ -60,7 +60,7 @@ O salto do nível 5 para o 6 é grande porque ali entram os funcionários e a pr
 - 25% da renda vai para casa, roupas e decoração.
 - Não inclui reprodução. A conta separada, por vaga, está na 20 e no arquivo `balanceamento/criacao_galinhas.py`. Juntar as duas antes de fechar os preços da 0.1.
 - A renda do Catálogo já desconta ração comprada e considera venda a 100% do preço base. Clientes, frete e insumos próprios estão em `balanceamento/logistica.py`. Quem vende só para "busca na fazenda" (90%) chega ao nível 50 no dia 111. Quem cuida bem da logística e dos insumos (perto de 120%) chega no dia 84.
-- Não inclui encomendas, mercado que oscila, bem-estar, atributos da equipe nem preço dos lotes. Esses sistemas entram na conta quando forem programados.
+- Não inclui prédio repetido, encomendas, cooperativa, mercado que oscila, bem-estar, atributos da equipe nem preço dos lotes. Esses sistemas entram na conta quando forem programados.
 
 ## Preço dos lotes
 

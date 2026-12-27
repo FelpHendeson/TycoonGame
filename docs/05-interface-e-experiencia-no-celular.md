@@ -50,15 +50,18 @@ No computador: arrastar com o mouse, roda para zoom, WASD ou setas para andar e 
 | Prédio | produção, depósito, funções ligadas, nível, funcionário |
 | Lote de animais | modelo pronto, galo, reprodução, destino de cada grupo e previsão do resultado |
 | Equipe | candidatos, escalação, treino |
-| Vender | estoque, lista de clientes ordenada pelo que sobra, encomendas e contratos |
+| Vender | estoque, lista de clientes ordenada pelo que sobra, encomendas, caminhão da cooperativa e contratos |
 | Garagem | veículos, onde está cada um, motorista, rota e volta carregada |
-| Insumos | estoque de ração e adubo, comprar, buscar e compra automática |
+| O que fazer agora | aberta pela meta no alto da tela: o que está parado, o que está pronto e o que dá para comprar. Tocar em uma linha leva até lá |
+| Insumos | estoque de ração e adubo, repor tudo, comprar, buscar e compra automática |
 | Casa | reformas, interior e exterior |
 | Guarda-roupa | retrato detalhado do personagem |
 | Resumo da volta | o que aconteceu enquanto esteve fora |
 | Ranking | municipal, estadual, nacional e global |
 | Diário | metas, conquistas, coleções e dicas da Jussara |
 | Configurações | conta, som, vibração, animação reduzida, sensibilidade, apagar dados |
+
+Vender, Insumos e Equipe mostram um número no botão quando há algo para resolver: pedido ou caixa pronta, insumo para menos de 30 minutos, prédio sem funcionário que já dá para pagar.
 
 ## Modo de construção
 

@@ -11,7 +11,7 @@ export type Obra =
   | { ferramenta: 'mover'; id: number; x: number; y: number } | { ferramenta: 'caminho' } | { ferramenta: 'quadra'; partes: 1 | 2 | 4 } | { ferramenta: 'apagar' } | { ferramenta: 'escolher' };
 interface Eventos {
   mapa: []; mudou: []; aviso: [texto: string, tom: 'bom' | 'ruim' | 'nota']; festa: [titulo: string, texto: string]; selecionar: [M.Predio | null]; modo: []; obra: []; posicao: []; voou: [texto: string, x: number, y: number, icone?: string];
-  teiu: [boolean]; viagem: ['saiu' | 'voltou']; fala: [quem: string, texto: string, depois?: () => void]; visual: []; quadra: [number]; fim: []; entrar: []; sel: [];
+  teiu: [boolean]; viagem: ['saiu' | 'voltou']; fala: [quem: string, texto: string, depois?: () => void]; visual: []; quadra: [number]; fim: []; entrar: []; vender: []; sel: [];
 }
 type Nome = keyof Eventos;
 class Jogo {
@@ -59,7 +59,7 @@ class Jogo {
   peca(id: number) { return this.e.predios.find((p) => p.id === id) ?? this.e.enfeites.find((p) => p.id === id); }
   confirmarObra() {
     const o = this.obra; if (!o) return;
-    if (o.ferramenta === 'construir') { const n = this.e.proximo; if (this.diz(R.construir(this.e, o.tipo, o.x, o.y), 'construir')) { const c = PREDIOS[o.tipo].custo; this.pilha.push(() => R.desconstruir(this.e, n, c)); this.obra = { ferramenta: 'escolher' }; this.mudouMapa(); this.emit('obra'); } }
+    if (o.ferramenta === 'construir') { const n = this.e.proximo; const c = R.custoAbrir(this.e, o.tipo); if (this.diz(R.construir(this.e, o.tipo, o.x, o.y), 'construir')) { this.pilha.push(() => R.desconstruir(this.e, n, c)); this.obra = { ferramenta: 'escolher' }; this.mudouMapa(); this.emit('obra'); } }
     else if (o.ferramenta === 'enfeitar') { const n = this.e.proximo; if (this.diz(R.enfeitar(this.e, o.tipo, o.x, o.y), 'construir')) { const c = ENFEITES[o.tipo].custo; this.pilha.push(() => { this.e.enfeites = this.e.enfeites.filter((x) => x.id !== n); this.e.dinheiro += c; }); o.x += o.x < 118 ? ENFEITES[o.tipo].w : 0; this.mudouMapa(); this.emit('obra'); } }
     else if (o.ferramenta === 'mover') { const p = this.peca(o.id)!, a = { x: p.x, y: p.y }, antes = R.ligadosDe(this.e).has(o.id); if (this.diz(R.mover(this.e, p, o.x, o.y), 'construir')) { this.pilha.push(() => { p.x = a.x; p.y = a.y; }); this.obra = { ferramenta: 'escolher' }; this.mudouMapa(); this.emit('obra'); if (antes && !R.ligadosDe(this.e).has(o.id) && 'tipo' in p && p.tipo !== 'casa') this.emit('aviso', `${PREDIOS[(p as M.Predio).tipo].nome} ficou sem caminho até a porteira. Use Caminho, ou toque nela e escolha Ligar.`, 'ruim'); } }
   }
