@@ -27,11 +27,11 @@ Partidas de 10 minutos, sempre comprando o que se paga mais rápido.
 | Chega ao nível | 5 vezes por dia | 3 vezes por dia | 1 vez por dia |
 | --- | --- | --- | --- |
 | 5, Sítio | dia 1 | dia 1 | dia 3 |
-| 10, Fazenda | dia 5 | dia 5 | dia 14 |
-| 18, Agroindústria | dia 14 | dia 15 | dia 31 |
-| 26, Turismo | dia 30 | dia 31 | dia 54 |
-| 36, Magnata | dia 55 | dia 56 | dia 84 |
-| 50, topo | dia 99 | dia 100 | dia 138 |
+| 10, Fazenda | dia 4 | dia 5 | dia 12 |
+| 18, Agroindústria | dia 13 | dia 14 | dia 29 |
+| 26, Turismo | dia 28 | dia 29 | dia 52 |
+| 36, Magnata | dia 53 | dia 54 | dia 82 |
+| 50, topo | dia 98 | dia 99 | dia 136 |
 
 - Entrar 3 ou 5 vezes por dia dá quase no mesmo. O jogo não premia quem fica preso nele.
 - O primeiro nível vem em 1 minuto e o segundo em 5.

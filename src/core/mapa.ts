@@ -1,5 +1,5 @@
 /** Malha de quadras: 5 x 5 quadras de 22 blocos, separadas por ruas de 2 blocos. Tudo em blocos. */
-import { ENFEITES, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
+import { ENFEITES, PREDIOS, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
 export const QUADRA = 22, RUA = 2, PASSO = QUADRA + RUA, LADO = 5, TAM = LADO * PASSO + RUA;
 export const QUADRA_INICIAL = 4 * LADO + 2;
 export const PORTEIRA = { x: 60, y: TAM - 1 };
@@ -27,8 +27,7 @@ export function vizinhasAVenda(t: Terreno) {
   return r;
 }
 
-const PRODUZ: TipoPredio[] = ['granja', 'criacao', 'horta', 'milharal'];
-export const estagio = (tipo: TipoPredio, nivel: number) => (PRODUZ.includes(tipo) && nivel >= 4 ? 2 : 1);
+export const estagio = (tipo: TipoPredio, nivel: number) => (PREDIOS[tipo].renda && nivel >= 4 ? 2 : 1);
 export const tamanho = (tipo: TipoPredio, nivel: number) => ({ w: estagio(tipo, nivel) === 2 ? 10 : 4, h: 4 });
 
 export type Motivo = 'fora' | 'caminho' | 'predio' | 'enfeite' | 'porteira';

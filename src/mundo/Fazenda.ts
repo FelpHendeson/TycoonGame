@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { jogo } from '../jogo';
 import * as M from '../core/mapa';
 import * as R from '../core/regras';
-import { ENFEITES, ITENS, PREDIOS } from '../data/catalogo';
+import { ehHorta, ehLavoura, ENFEITES, ITENS, PREDIOS } from '../data/catalogo';
 import { ANSELMO, folha, JUSSARA, QH, QW } from '../theme/personagem';
 import { tocar } from '../platform/som';
 import type { Aparencia } from '../core/estado';
@@ -19,7 +19,7 @@ const ARTE = 0.5;
 const mistura = (x: number, y: number) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 997;
 
 export class Fazenda extends Phaser.Scene {
-  private grama!: Camada; private terra!: Camada; private roca!: Camada; private mata!: Camada; private detalhes: Img[] = []; private grade!: Phaser.GameObjects.Graphics; private fantasma!: Phaser.GameObjects.Graphics; private fantasmaImg!: Img; private mudas: Img[] = []; private escondido = -1;
+  private grama!: Camada; private terra!: Camada; private roca!: Camada; private mata!: Camada; private detalhes: Img[] = []; private grade!: Phaser.GameObjects.Graphics; private fantasma!: Phaser.GameObjects.Graphics; private marca!: Phaser.GameObjects.Graphics; private fantasmaImg!: Img; private mudas: Img[] = []; private escondido = -1;
   private vistas = new Map<number, Vista>(); private enfeites = new Map<number, Img>(); private floresta: Img[] = []; private placas: { q: number; i: Img }[] = []; private solidos: M.Ret[] = [];
   jogador!: Boneco; private jussara!: Boneco; private anselmo!: Boneco; private equipe = new Map<number, Boneco>(); private cachorro: Bicho | null = null; private caminhonete!: Img; private viajando = false;
   private teiu: { s: Spr; foge: boolean; pronto: boolean; cao: boolean } | null = null; private lagartas: Img[] = []; /** quantos passos o jogador aproximou (ou afastou) em cada modo */ private zoom = { gestor: 0, fazendeiro: 0 }; private solta = false; private embalo = { x: 0, y: 0 };
@@ -32,13 +32,13 @@ export class Fazenda extends Phaser.Scene {
     // cada camada tem a borda desencontrada em meio bloco: a figura de cada casa depende dos quatro cantos, e por isso a beirada sai redonda
     const camada = (img: string, d: number, meio: number) => { const m = this.make.tilemap({ width: LADO + 1, height: LADO + 1, tileWidth: 32, tileHeight: 32 }), l = m.createBlankLayer(img, m.addTilesetImage(img, img, 32, 32)!, -MARGEM * B - meio, -MARGEM * B - meio)! as Camada; return l.setScale(ARTE).setDepth(d); };
     this.grama = camada('grama', -14, 0); this.roca = camada('bordas', -13, 8); this.terra = camada('bordas', -12, 8); this.mata = camada('bordas', -11, 8);
-    this.grade = this.add.graphics().setDepth(-5); this.fantasma = this.add.graphics().setDepth(99990); this.fantasmaImg = this.img(0, 0, 'coop-1').setAlpha(0.75).setVisible(false).setDepth(99991);
+    this.grade = this.add.graphics().setDepth(-5); this.marca = this.add.graphics().setDepth(98990); this.fantasma = this.add.graphics().setDepth(99990); this.fantasmaImg = this.img(0, 0, 'coop-1').setAlpha(0.75).setVisible(false).setDepth(99991);
     for (const [k, f] of [['teiu', 6], ['cachorro', 8]] as const) this.anims.create({ key: k, frames: [{ key: 'a', frame: k + '-0' }, { key: 'a', frame: k + '-1' }], frameRate: f, repeat: -1 });
     this.jogador = this.boneco('jogador', jogo.e.visual, 61, 113); this.jussara = this.boneco('jussara', JUSSARA, 59, 114.6); this.anselmo = this.boneco('anselmo', ANSELMO, 66.5, 107.5);
     this.caminhonete = this.img(0, 0, 'caminhonete-lado-0');
     gestos(this.game.canvas, { desce: (p) => this.desce(p), arrasta: (p) => this.arrasta(p), solta: (p, m) => this.soltar(p, m), segura: (p) => this.segura(p), cancela: () => { this.toque = null; this.previa = []; this.obra(); }, dois: (c, d, k) => this.doisDedos(c, d, k), roda: (p, d) => { if (!jogo.parado) this.mudaZoom(d > 0 ? -1 : 1, p); } });
     jogo.on('mapa', () => this.mapa()); jogo.on('modo', () => { this.solta = false; this.modo(); }); jogo.on('obra', () => this.obra()); jogo.on('visual', () => this.visual()); jogo.on('mudou', () => this.atualizar());
-    jogo.on('voou', (x, bx, by, i) => this.voar(x, bx * B, by * B, i)); jogo.on('teiu', () => this.chegaTeiu()); jogo.on('viagem', (v) => (v === 'saiu' ? this.sair() : this.voltar()));
+    jogo.on('voou', (x, bx, by, i) => this.voar(x, bx * B, by * B, i)); jogo.on('teiu', () => this.chegaTeiu()); jogo.on('sel', () => this.marcar()); jogo.on('viagem', (v) => (v === 'saiu' ? this.sair() : this.voltar()));
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.modo()); this.mapa(); this.visual(); this.modo(); this.cameras.main.centerOn(61 * B, 111 * B);
   }
   private img(x: number, y: number, f: string) { return this.add.image(x, y, 'a', f).setOrigin(0.5, 1).setScale(ARTE); }
@@ -49,7 +49,7 @@ export class Fazenda extends Phaser.Scene {
     for (const q of e.quadras) { const r = M.comRuas(q); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) meu[(y + MARGEM) * LADO + x + MARGEM] = 1; }
     const estrada = (x: number, y: number) => y >= M.TAM && (x === M.PORTEIRA.x || x === M.PORTEIRA.x + 1), trilha = (x: number, y: number) => estrada(x, y) || (x >= 0 && y >= 0 && x < M.TAM && y < M.TAM && e.caminhos.has(M.idx(x, y)));
     // 2 terra arada, 3 terreiro
-    const chao = new Uint8Array(M.TAM * M.TAM); for (const p of e.predios) { const cor = p.tipo === 'horta' || p.tipo === 'milharal' ? 2 : p.tipo === 'criacao' || p.tipo === 'granja' ? 3 : 0; for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) chao[M.idx(x, y)] = cor || 1; }
+    const chao = new Uint8Array(M.TAM * M.TAM); for (const p of e.predios) { const cor = ehLavoura(p.tipo) ? 2 : p.tipo === 'criacao' || p.tipo === 'granja' ? 3 : 0; for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) chao[M.idx(x, y)] = cor || 1; }
     const noMapa = (x: number, y: number) => x >= 0 && y >= 0 && x < M.TAM && y < M.TAM, dentro = (x: number, y: number) => x >= -MARGEM && y >= -MARGEM && x < LADO - MARGEM && y < LADO - MARGEM && meu[(y + MARGEM) * LADO + x + MARGEM] === 1;
     // a mata entra e sai um pouco em relacao ao terreno, para a beirada nao ficar reta
     const mato = new Uint8Array(LADO * LADO), eMato = (x: number, y: number) => mato[Phaser.Math.Clamp(y + MARGEM, 0, LADO - 1) * LADO + Phaser.Math.Clamp(x + MARGEM, 0, LADO - 1)] === 1;
@@ -81,8 +81,8 @@ export class Fazenda extends Phaser.Scene {
     }
     if (R.proximaExpansao(e)) for (const m of marcos) { const i = this.img(m.x * B + 8, m.y * B + 14, 'placa').setDepth(m.y * B + 14); this.placas.push({ q: m.q, i }); }
     const porta = this.enfeites.get(-1) ?? this.img(61 * B, M.TAM * B, 'porteira').setDepth(M.TAM * B); this.enfeites.set(-1, porta);
-    this.solidos = e.predios.map((p) => ({ x: p.x * B, y: p.y * B + 4, w: p.w * B, h: (p.h - (p.tipo === 'horta' || p.tipo === 'milharal' ? 4 : 1)) * B - 4 })).filter((r) => r.h > 0).concat(e.enfeites.map((o) => ({ x: o.x * B + 2, y: o.y * B + 6, w: o.w * B - 4, h: 9 })));
-    this.enfeitar(); this.predios(); this.atualizar(); this.obra(); this.modo();
+    this.solidos = e.predios.map((p) => ({ x: p.x * B, y: p.y * B + 4, w: p.w * B, h: (p.h - (ehLavoura(p.tipo) ? 4 : 1)) * B - 4 })).filter((r) => r.h > 0).concat(e.enfeites.map((o) => ({ x: o.x * B + 2, y: o.y * B + 6, w: o.w * B - 4, h: 9 })));
+    this.enfeitar(); this.predios(); this.atualizar(); this.marcar(); this.obra(); this.modo();
   }
   private limites(): M.Ret { let x0 = 999, y0 = 999, x1 = 0, y1 = 0; for (const q of jogo.e.quadras) { const r = M.comRuas(q); x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); } return { x: x0 - FOLGA, y: y0 - FOLGA, w: x1 - x0 + FOLGA * 2, h: y1 - y0 + FOLGA * 2 }; }
   private enfeitar() {
@@ -93,7 +93,7 @@ export class Fazenda extends Phaser.Scene {
     const e = jogo.e, vivos = new Set(e.predios.map((p) => p.id));
     for (const [id, v] of this.vistas) if (!vivos.has(id)) { this.apaga(v); this.vistas.delete(id); }
     for (const p of e.predios) {
-      const s = e.prod[p.id], chave = [p.x, p.y, p.nivel, p.w, e.casa, s?.cultura, s?.solta, s?.tela, s?.extras, p.tipo === 'criacao' ? e.galos + e.lotes.map((l) => l.id + R.faseDe(l) + l.femeas).join() : ''].join('|'), v = this.vistas.get(p.id);
+      const s = e.prod[p.id], chave = [p.x, p.y, p.nivel, p.w, e.casa, s?.solta, s?.tela, s?.extras, p.tipo === 'criacao' ? e.galos + e.lotes.map((l) => l.id + R.faseDe(l) + l.femeas).join() : ''].join('|'), v = this.vistas.get(p.id);
       if (v?.chave === chave) continue; if (v) this.apaga(v); this.vistas.set(p.id, this.montar(p, chave));
     }
   }
@@ -109,7 +109,7 @@ export class Fazenda extends Phaser.Scene {
         const n = Math.min(g2 ? 9 : 5, 4 + Math.floor(p.nivel / 2) + (s.extras ?? 0)), area = s.solta ? { x: x - 30, y: fim - 8, w: p.w * B + 60, h: 44 } : g2 ? { x: x + 74, y: y + 32, w: 78, h: 28 } : { x: x + 6, y: fim - 4, w: 52, h: 9 };
         for (let i = 0; i < n; i++) bicho(i % 3 === 1 ? 'galinha-marrom' : i % 3 === 2 ? 'galinha-branca-b' : 'galinha-branca', area); bicho('galo', area, 8); break;
       }
-      case 'horta': case 'milharal': for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) plantas.push(this.img(x + i * B + 8, y + j * B + 14, 'milho-0').setDepth(y + j * B + 14)); break;
+      case 'alface': case 'rucula': case 'couve': case 'milharal': for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) plantas.push(this.img(x + i * B + 8, y + j * B + 14, 'milho-0').setDepth(y + j * B + 14)); break;
       case 'criacao': {
         cerca(x, y, p.w, p.h); if (p.w === 10) poe('abrigo', x + 122, y + 42); poe('ninhos', x + 32, y + 28); const area = { x: x + 10, y: y + 36, w: p.w * B - 20, h: 24 };
         for (let i = 0; i < Math.min(3, e.galos); i++) bicho('galo', area, 8);
@@ -118,7 +118,7 @@ export class Fazenda extends Phaser.Scene {
       case 'garagem': poe('garagem', x + 32, fim - 2); break;
       default: poe(p.tipo, x + 32, fim - 2);
     }
-    const bx = x + (p.w === 10 && p.tipo === 'granja' ? 32 : (p.w * B) / 2), by = y + (['horta', 'milharal', 'criacao'].includes(p.tipo) ? 20 : p.tipo === 'granja' && p.w === 4 ? 12 : 4);
+    const bx = x + (p.w === 10 && p.tipo === 'granja' ? 32 : (p.w * B) / 2), by = y + (ehLavoura(p.tipo) || p.tipo === 'criacao' ? 20 : p.tipo === 'granja' && p.w === 4 ? 12 : 4);
     const balao = this.img(bx, by, 'balao').setDepth(99000).setVisible(false), icone = this.img(bx, by - 10, 'i-ovo').setScale(0.3).setDepth(99001).setVisible(false);
     return { chave, objs, plantas, planta: '', bichos, balao, icone, tipoBalao: '' };
   }
@@ -127,9 +127,8 @@ export class Fazenda extends Phaser.Scene {
     const e = jogo.e, lig = R.ligadosDe(e); this.predios();
     for (const p of e.predios) {
       const v = this.vistas.get(p.id)!, s = e.prod[p.id], ok = lig.has(p.id) || p.tipo === 'casa', cor = ok ? 0xffffff : 0x8a8a8a; [...v.objs, ...v.plantas, ...v.bichos.map((b) => b.s)].forEach((o) => { if (o.tintTopLeft !== cor) o.setTint(cor); });
-      if (v.plantas.length) { const r = R.ritmo(e, p).porHora, parte = R.funcionarioDe(e, p) ? ((e.tempo / 600e3) % 1) : Math.min(1, s.guardado / Math.max(1, r)), k = p.tipo === 'milharal' ? 'milho' : s.cultura!, ch = k + Math.floor(parte * 6); if (v.planta !== ch) { v.planta = ch; v.plantas.forEach((i, n) => i.setFrame(`${k}-${Math.max(0, Math.min(2, Math.floor(parte * 3 + ((n * 7) % 5) / 6)))}`)); } }
-      const item = s ? R.itemDe(e, p) : null, hora = s ? R.rendaBase(p.tipo, p.nivel) / ITENS[item!].xp : 0; let b = '';
-      if (!ok) b = 'i-cortado'; else if (s?.praga) b = 'lagarta'; else if (p.tipo === 'criacao' && e.lotes.some((l) => l.pedir)) b = 'i-alerta'; else if (s && s.guardado >= Math.max(1, Math.min(hora * 0.12, 40))) b = ITENS[item!].icone; else if (s && PREDIOS[p.tipo].insumo && e.insumos[PREDIOS[p.tipo].insumo!] <= 0 && !(p.tipo === 'granja' && e.usarMilho)) b = 'i-alerta';
+      if (v.plantas.length) { const r = R.ritmo(e, p).porHora, parte = R.funcionarioDe(e, p) ? ((e.tempo / 600e3) % 1) : Math.min(1, s.guardado / Math.max(1, r)), k = ehHorta(p.tipo) ? p.tipo : 'milho', ch = k + Math.floor(parte * 6); if (v.planta !== ch) { v.planta = ch; v.plantas.forEach((i, n) => i.setFrame(`${k}-${Math.max(0, Math.min(2, Math.floor(parte * 3 + ((n * 7) % 5) / 6)))}`)); } }
+      const sim = R.simbolo(e, p), b = sim === 'colher' ? ITENS[R.itemDe(e, p)].icone : sim ? { cortado: 'i-cortado', praga: 'lagarta', decidir: 'i-alerta', insumo: 'i-alerta' }[sim] : '';
       if (b !== v.tipoBalao) { v.tipoBalao = b; v.balao.setVisible(!!b); v.icone.setVisible(!!b); if (b) v.icone.setFrame(b); }
     }
     const g = R.predio(e, 'garagem'); if (g && !this.viajando) this.caminhonete.setVisible(!e.viagem).setFrame('caminhonete-lado-0').setPosition(g.x * B + 30, (g.y + g.h) * B + 1).setDepth((g.y + g.h) * B);
@@ -138,7 +137,7 @@ export class Fazenda extends Phaser.Scene {
     for (const f of e.equipe) { const p = e.predios.find((x) => x.id === f.predio); if (!p) continue; const b = this.equipe.get(f.id) ?? this.boneco('eq' + f.id, f.visual, p.x, p.y + p.h); b.area = { x: p.x * B + 6, y: (p.y + p.h) * B - 8, w: p.w * B - 12, h: 16 }; if (!this.equipe.has(f.id)) this.equipe.set(f.id, b); }
     for (const [id, b] of this.equipe) if (!e.equipe.some((f) => f.id === id)) { b.s.destroy(); this.equipe.delete(id); }
     if (e.cachorro && !this.cachorro) { const gr = R.predio(e, 'granja') ?? c; this.cachorro = { s: this.add.sprite(gr.x * B, (gr.y + 5) * B, 'a', 'cachorro-0').setOrigin(0.5, 1).setScale(ARTE), area: { x: gr.x * B - 10, y: (gr.y + 4) * B + 4, w: 90, h: 24 }, vx: 0, vy: 0, troca: 0, v: 26 }; }
-    const h = R.predio(e, 'horta'), praga = h && e.prod[h.id].praga; if (praga && !this.lagartas.length) for (let i = 0; i < 5; i++) this.lagartas.push(this.img((h.x + 0.7 + Math.random() * (h.w - 1.4)) * B, (h.y + 0.8 + Math.random() * (h.h - 1)) * B, 'lagarta').setDepth(98000)); if (!praga && this.lagartas.length) { this.lagartas.forEach((l) => l.destroy()); this.lagartas = []; }
+    const h = R.comPraga(e), praga = !!h; if (h && !this.lagartas.length) for (let i = 0; i < 5; i++) this.lagartas.push(this.img((h.x + 0.7 + Math.random() * (h.w - 1.4)) * B, (h.y + 0.8 + Math.random() * (h.h - 1)) * B, 'lagarta').setDepth(98000)); if (!praga && this.lagartas.length) { this.lagartas.forEach((l) => l.destroy()); this.lagartas = []; }
   }
 
   // ---------- gente ----------
@@ -181,7 +180,7 @@ export class Fazenda extends Phaser.Scene {
       else if (q?.praga) this.perto = { icone: 'lagarta', rotulo: 'Catar', faz: () => this.cataUma(), ver };
       else if (q && q.guardado >= 1) this.perto = { icone: 'i-coletar', rotulo: p.tipo === 'granja' ? 'Coletar' : 'Colher', faz: () => jogo.coletar(p), ver };
       else if (q && q.cuidado < e.tempo) this.perto = { icone: p.tipo === 'granja' ? 'i-coracao' : 'i-regar', rotulo: p.tipo === 'granja' ? 'Cuidar' : 'Regar', faz: () => jogo.cuidar(p), ver };
-      else this.perto = { icone: PREDIOS[p.tipo].icone, rotulo: p.tipo === 'casa' ? 'Entrar' : nome, faz: ver };
+      else this.perto = { icone: PREDIOS[p.tipo].icone, rotulo: p.tipo === 'casa' ? 'Entrar' : nome, faz: p.tipo === 'casa' ? () => jogo.emit('entrar') : ver, ver };
     }
     if (ju < 20 && (!melhor || dist > 6)) this.perto = { icone: 'i-conversa', rotulo: 'Conversar', faz: () => jogo.emit('fala', 'dica', '') };
     else if (!this.perto && moita && moita.k < 26) this.perto = { icone: 'i-construir', rotulo: 'Limpar', faz: () => jogo.limpar(moita.o.id) };
@@ -206,7 +205,13 @@ export class Fazenda extends Phaser.Scene {
   private prende() { const c = this.cameras.main; c.scrollX = c.clampX(c.scrollX); c.scrollY = c.clampY(c.scrollY); }
   private predioEm(x: number, y: number) { const l = jogo.e.predios.filter((p) => x >= p.x * B - 3 && x < (p.x + p.w) * B + 3 && y >= p.y * B - 10 && y < (p.y + p.h) * B + 2); return l.sort((a, b) => b.y - a.y)[0] ?? null; }
   private enfeiteEm(x: number, y: number) { return jogo.e.enfeites.filter((o) => Math.abs((o.x + o.w / 2) * B - x) < Math.max(10, o.w * 8) && y < (o.y + o.h) * B + 4 && y > (o.y + o.h) * B - (o.tipo.startsWith('arv') || o.w > 1 ? 40 : 18)).sort((a, b) => b.y - a.y)[0]; }
-  private pronto(p: M.Predio) { return (jogo.e.prod[p.id]?.guardado ?? 0) >= 1; }
+  /** o simbolo flutua acima do predio, entao tambem vale tocar nele */
+  private simboloEm(x: number, y: number) { for (const [id, v] of this.vistas) { const b = v.balao; if (v.tipoBalao && Math.abs(x - b.x) < b.displayWidth / 2 + 4 && y < b.y + 3 && y > b.y - b.displayHeight - 5) return jogo.e.predios.find((p) => p.id === id) ?? null; } return null; }
+  /** cantos claros em volta do predio escolhido */
+  private marcar() {
+    const g = this.marca, p = jogo.e.predios.find((x) => x.id === jogo.sel); g.clear(); if (!p) return; const x0 = p.x * B - 2, y0 = p.y * B - 2, x1 = (p.x + p.w) * B + 2, y1 = (p.y + p.h) * B + 2, c = 9;
+    for (const [w, cor] of [[4, 0x3b2a1e], [2, 0xfff6e0]] as const) { g.lineStyle(w, cor, 1); for (const [x, y, i, j] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { g.lineBetween(x - i * (w / 2), y, x + i * c, y); g.lineBetween(x, y - j * (w / 2), x, y + j * c); } }
+  }
 
   private desce(p: Ponto) {
     this.embalo.x = this.embalo.y = 0; if (jogo.parado) return; this.prende(); const w = this.noMundo(p), c = this.cameras.main, o = jogo.obra, bx = Math.floor(w.x / B), by = Math.floor(w.y / B);
@@ -244,7 +249,7 @@ export class Fazenda extends Phaser.Scene {
   }
   private soltar(p: Ponto, mexeu: boolean) {
     const q = this.toque; this.toque = null; if (!q || jogo.parado) return; if (mexeu && q.tipo === 'camera') { if (this.time.now - q.ut > 90 || jogo.e.opcoes.calmo) this.embalo.x = this.embalo.y = 0; return; }
-    const w = this.noMundo(p), bx = Math.floor(w.x / B), by = Math.floor(w.y / B), o = jogo.obra, dentro = this.predioEm(w.x, w.y);
+    const w = this.noMundo(p), bx = Math.floor(w.x / B), by = Math.floor(w.y / B), o = jogo.obra, dentro = (o ? null : this.simboloEm(w.x, w.y)) ?? this.predioEm(w.x, w.y);
     if (o) {
       if (q.tipo === 'caminho') { const r = this.previa; this.previa = []; if (o.ferramenta === 'apagar' && !mexeu) { const x = this.enfeiteEm(w.x, w.y); if (x) jogo.limpar(x.id); else jogo.mexerCaminhos(M.reta(bx, by, bx, by), false); } else jogo.mexerCaminhos(r.length ? r : M.reta(bx, by, bx, by), o.ferramenta === 'caminho'); this.obra(); }
       else if (!mexeu && o.ferramenta === 'quadra') { const k = M.quadraDe(bx, by); if (jogo.e.quadras.includes(k)) jogo.mexerCaminhos(M.ruasDaQuadra(k, o.partes), true); else jogo.emit('aviso', 'Essa quadra ainda não é sua.', 'ruim'); }
@@ -255,7 +260,8 @@ export class Fazenda extends Phaser.Scene {
     if (this.teiu && !this.teiu.foge && Math.hypot(this.teiu.s.x - w.x, this.teiu.s.y - 4 - w.y) < 20) { this.espanta(); return; }
     const l = this.lagartas.find((i) => Math.hypot(i.x - w.x, i.y - 3 - w.y) < 14); if (l) { this.cataUma(l); return; }
     if (Math.abs(this.jussara.s.x - w.x) < 11 && w.y < this.jussara.s.y + 3 && w.y > this.jussara.s.y - 40) { jogo.emit('fala', 'dica', ''); return; }
-    if (dentro) { if (jogo.modo === 'gestor' && this.pronto(dentro) && !jogo.e.prod[dentro.id].praga) jogo.coletar(dentro); else jogo.emit('selecionar', dentro); return; }
+    if (dentro) { if (R.simbolo(jogo.e, dentro) === 'colher' && jogo.coletar(dentro)) jogo.escolher(null); else jogo.emit('selecionar', dentro); return; }
+    if (jogo.sel) { jogo.escolher(null); return; }
     if (jogo.modo === 'gestor' && !M.meu(jogo.e, bx, by)) { const k = M.quadraDe(bx, by); if (M.vizinhasAVenda(jogo.e).includes(k)) jogo.emit('quadra', k); }
     else { const pl = this.placas.find((i) => Math.hypot(i.i.x - w.x, i.i.y - 10 - w.y) < 16); if (pl) jogo.emit('quadra', pl.q); }
   }
@@ -272,7 +278,7 @@ export class Fazenda extends Phaser.Scene {
     const r = jogo.retObra(); if (!r) return; const ruim = M.porqueNaoCabe(jogo.e, r, r.id), cor = ruim ? 0xd8453a : 0x58c84a; f.fillStyle(cor, 0.35); f.fillRect(r.x * B, r.y * B, r.w * B, r.h * B); f.lineStyle(2, cor, 1); f.strokeRect(r.x * B, r.y * B, r.w * B, r.h * B); if (ruim) { f.lineBetween(r.x * B, r.y * B, (r.x + r.w) * B, (r.y + r.h) * B); f.lineBetween((r.x + r.w) * B, r.y * B, r.x * B, (r.y + r.h) * B); }
     const tipo = o.ferramenta === 'construir' ? o.tipo : o.ferramenta === 'mover' ? jogo.e.predios.find((p) => p.id === o.id)?.tipo : undefined;
     if (tipo && PREDIOS[tipo].renda && r.w === 4) { f.lineStyle(1, 0xfff6e0, 0.9); for (let i = 0; i < 10 * B; i += 8) { f.lineBetween(r.x * B + i, r.y * B, r.x * B + i + 4, r.y * B); f.lineBetween(r.x * B + i, (r.y + 4) * B, r.x * B + i + 4, (r.y + 4) * B); } for (let i = 0; i < 4 * B; i += 8) f.lineBetween((r.x + 10) * B, r.y * B + i, (r.x + 10) * B, r.y * B + i + 4); }
-    const nome = o.ferramenta === 'enfeitar' ? o.tipo : o.ferramenta === 'mover' && !tipo ? jogo.e.enfeites.find((x) => x.id === o.id)?.tipo : tipo === 'casa' ? 'casa-' + jogo.e.casa : tipo === 'granja' ? (r.w === 10 ? 'coop-2' : 'coop-1') : tipo === 'criacao' ? 'ninhos' : tipo && PREDIOS[tipo].icone, lavoura = tipo === 'horta' || tipo === 'milharal';
+    const nome = o.ferramenta === 'enfeitar' ? o.tipo : o.ferramenta === 'mover' && !tipo ? jogo.e.enfeites.find((x) => x.id === o.id)?.tipo : tipo === 'casa' ? 'casa-' + jogo.e.casa : tipo === 'granja' ? (r.w === 10 ? 'coop-2' : 'coop-1') : tipo === 'criacao' ? 'ninhos' : tipo && PREDIOS[tipo].icone, lavoura = !!tipo && ehLavoura(tipo);
     if (nome) this.fantasmaImg.setFrame(nome).setVisible(!lavoura).setPosition((r.x + Math.min(r.w, 4) / 2) * B, (r.y + r.h) * B - 4);
     if (lavoura) { f.fillStyle(0x7a4a2c, 0.75); for (let j = 0; j < r.h; j++) f.fillRect(r.x * B + 2, (r.y + j) * B + 3, r.w * B - 4, 10); while (this.mudas.length < r.w * r.h) this.mudas.push(this.img(0, 0, nome!).setDepth(99992).setAlpha(0.85)); this.mudas.forEach((i, n) => i.setVisible(n < r.w * r.h).setFrame(nome!).setPosition((r.x + (n % r.w)) * B + 8, (r.y + Math.floor(n / r.w)) * B + 14)); }
   }

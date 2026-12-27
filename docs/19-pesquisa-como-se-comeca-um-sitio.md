@@ -11,7 +11,7 @@ O que a vida real ensina e como virou regra no jogo.
 | Tilápia leva de 220 a 290 dias até cerca de 800 g. O transporte vivo pede jejum e oxigênio. | Lago e transporte da 22. |
 | Cerca e tela protegem contra predadores. | Defesas da 15. |
 | Antes de plantar: conhecer solo e água, testar em canteiros pequenos e achar comprador. [Guia de pequena chácara](https://www.comprerural.com/comprou-uma-chacara-veja-o-que-plantar-em-1-000-m%C2%B2-para-gerar-renda/) | A primeira missão vende para um vizinho antes de ampliar a horta. |
-| Folhosas primeiro: rúcula de 40 a 60 dias, alface de 50 a 80. | A horta abre com rúcula, alface e couve. |
+| Folhosas primeiro: rúcula de 40 a 60 dias, alface de 50 a 80. | As primeiras hortas são de alface, rúcula e couve. |
 | Plantio escalonado mantém renda toda semana. | Canteiros com tempos diferentes. |
 
 ## Predadores reais

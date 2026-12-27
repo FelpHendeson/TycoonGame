@@ -4,8 +4,10 @@ Experiencia = valor produzido. O jogador compra o que se paga mais rapido entre 
 import sys
 # nome, nivel que libera, custo inicial, receita liquida por hora no nivel 1
 P=[("Granja: ovos",1,810,900),
-   ("Horta",2,1400,1300),
+   ("Horta de alface",2,1400,1300),
+   ("Horta de rucula",3,1900,1450),
    ("Granja: criacao",3,2400,1800),
+   ("Horta de couve",4,3000,1900),
    ("Milharal",5,4200,2600),
    ("Pomar",7,7300,3700),
    ("Apiario",8,13000,5200),

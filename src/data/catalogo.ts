@@ -1,7 +1,7 @@
 /** Todos os numeros e listas do jogo. As regras que usam isto ficam em src/core. */
 export type Item = 'ovo' | 'caipira' | 'alface' | 'couve' | 'rucula' | 'milho' | 'pintinho' | 'frango' | 'franga' | 'adulto';
 export type Insumo = 'racao' | 'semente' | 'adubo' | 'fertilizante';
-export type TipoPredio = 'casa' | 'granja' | 'criacao' | 'horta' | 'milharal' | 'paiol' | 'garagem' | 'composteira';
+export type TipoPredio = 'casa' | 'granja' | 'criacao' | Cultura | 'milharal' | 'paiol' | 'garagem' | 'composteira';
 export type Cultura = 'alface' | 'couve' | 'rucula';
 
 /** preco: valor base bruto. xp: quanto sobra sem o insumo, que e o valor produzido. carga: quantos cabem em uma caixa. */
@@ -34,13 +34,19 @@ export interface DadosPredio { nome: string; nivel: number; custo: number; renda
 export const PREDIOS: Record<TipoPredio, DadosPredio> = {
   casa: { nome: 'Sua casa', nivel: 1, custo: 0, texto: 'Já foi pior. Pouco, mas já foi.', icone: 'casa-1', max: 2 },
   granja: { nome: 'Granja', nivel: 1, custo: 810, renda: 900, insumo: 'racao', funcao: 'granjeiro', texto: 'Galinhas botam ovos sem parar.', icone: 'coop-1', max: 6 },
-  horta: { nome: 'Horta', nivel: 2, custo: 1400, renda: 1300, insumo: 'semente', funcao: 'agricultor', texto: 'Alface, couve ou rúcula. Você escolhe.', icone: 'alface-2', max: 6 },
+  alface: { nome: 'Horta de alface', nivel: 2, custo: 1400, renda: 1300, insumo: 'semente', funcao: 'agricultor', texto: 'Alface não reclama e cresce rápido.', icone: 'alface-2', max: 6 },
+  rucula: { nome: 'Horta de rúcula', nivel: 3, custo: 1900, renda: 1450, insumo: 'semente', funcao: 'agricultor', texto: 'Rúcula é alface com opinião.', icone: 'rucula-2', max: 6 },
   criacao: { nome: 'Criação', nivel: 3, custo: 2400, renda: 1800, texto: 'O galo canta, a galinha choca e nasce pintinho.', icone: 'galo', max: 6 },
+  couve: { nome: 'Horta de couve', nivel: 4, custo: 3000, renda: 1900, insumo: 'semente', funcao: 'agricultor', texto: 'Dia de feijoada pede couve.', icone: 'couve-2', max: 6 },
   milharal: { nome: 'Milharal', nivel: 5, custo: 4200, renda: 2600, insumo: 'semente', funcao: 'agricultor', texto: 'Vende a espiga ou vira ração.', icone: 'milho-2', max: 6 },
   composteira: { nome: 'Composteira', nivel: 3, custo: 900, texto: 'Esterco e restos viram adubo de graça.', icone: 'composteira', max: 3 },
   paiol: { nome: 'Paiol', nivel: 1, custo: 0, texto: 'Guarda tudo que a fazenda produz.', icone: 'paiol', max: 3 },
   garagem: { nome: 'Garagem', nivel: 1, custo: 0, texto: 'Casa da caminhonete velha.', icone: 'garagem', max: 1 },
 };
+/** cada horta planta uma cultura so */
+export const HORTAS: Cultura[] = ['alface', 'rucula', 'couve'];
+export const ehHorta = (t: TipoPredio): t is Cultura => (HORTAS as TipoPredio[]).includes(t);
+export const ehLavoura = (t: TipoPredio) => PREDIOS[t].insumo === 'semente';
 export const CUSTO_PAIOL = [0, 900, 3500];
 export const CASA_OBRA2 = { nivel: 3, custo: 1800 };
 
@@ -54,8 +60,8 @@ export const ENFEITES: Record<TipoEnfeite, { nome: string; custo: number; w: num
 export const XP_NIVEL = [0, 0, 30, 150, 2200, 6300, 210000];
 export const NIVEL_MAX = 6;
 export const LIBERA: Record<number, string[]> = {
-  2: ['Horta', 'Roupas novas'], 3: ['Criação com galo', 'Composteira', 'Reforma da casa', 'Segunda quadra'],
-  4: ['Funcionários', 'Prédios no estágio 2', 'Terceira quadra'], 5: ['Milharal', 'Quarta quadra'], 6: ['Prédios no nível 6', 'Fim da versão 0.1'],
+  2: ['Horta de alface', 'Roupas novas'], 3: ['Criação com galo', 'Horta de rúcula', 'Composteira', 'Reforma da casa', 'Segunda quadra'],
+  4: ['Funcionários', 'Horta de couve', 'Prédios no estágio 2', 'Terceira quadra'], 5: ['Milharal', 'Quarta quadra'], 6: ['Prédios no nível 6', 'Fim da versão 0.1'],
 };
 export const EXPANSOES = [{ nivel: 3, custo: 1500 }, { nivel: 4, custo: 6000 }, { nivel: 5, custo: 20000 }];
 

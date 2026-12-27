@@ -70,6 +70,16 @@ No computador: arrastar com o mouse, roda para zoom, WASD ou setas para andar e 
 - O contorno pontilhado mostra o tamanho do próximo estágio.
 - Mover é grátis. Desfazer guarda os 10 últimos passos.
 
+## Tocar em uma construção
+
+Vale nos dois modos, desde a 0.1.4. Pedido do Felipe, com Clash of Clans como referência.
+
+1. **Com o símbolo do produto em cima:** o toque coleta na hora. O símbolo também pode ser tocado. Ele aparece quando já há cerca de 7 minutos de produção.
+2. **Sem símbolo de coleta:** a construção fica marcada e as opções aparecem embaixo: Informações, Melhorar, Regar ou Cuidar, Adubo, Defesa, Contratar e Mover, conforme o prédio. Tocar fora fecha.
+3. **Com problema:** a primeira opção, em verde, é a solução. Ligar o caminho, usar o remédio ou comprar o insumo que falta.
+
+Melhorar sempre mostra o que muda e o preço antes de gastar.
+
 ## Resposta aos toques
 
 - Tudo responde em até 100 ms com som curto e movimento.

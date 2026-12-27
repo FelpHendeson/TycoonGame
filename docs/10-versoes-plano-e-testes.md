@@ -132,3 +132,12 @@ Pedido do Felipe, que viu a composteira no menu e não tinha como saber para que
 - Prédio bloqueado ou sem dinheiro também abre o card e mostra o que falta.
 - Prédio pronto tem o botão "Para que serve", com o mesmo card.
 - Todo prédio novo precisa do seu card, em `src/data/fichas.ts`. Os testes cobram isso.
+
+## 0.1.4: toque nas construções e uma cultura por horta (27/12/2026)
+
+- Tocar com o símbolo em cima coleta. Sem ele, abre as opções embaixo. Regras na [05](05-interface-e-experiencia-no-celular.md).
+- Melhorar ganhou tela própria, com o antes e o depois.
+- A horta única virou três: alface (nível 2), rúcula (nível 3) e couve (nível 4).
+- Fazenda salva antes disso: a horta vira a da cultura que estava plantada, no mesmo lugar, com o mesmo nível e funcionário. Os testes abrem um save real da 0.1.3.
+- Encomenda só pede o que a fazenda já produz.
+- Com mais duas hortas, os níveis 5 e 6 chegam mais rápido. Conferir o ritmo no próximo teste.

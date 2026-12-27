@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import texto013 from './dados/fazenda-0.1.3.json?raw';
 import { deTexto, novoJogo, novoPredio, paraTexto, type Estado } from '../src/core/estado';
 import * as R from '../src/core/regras';
 import * as M from '../src/core/mapa';
@@ -19,7 +20,7 @@ describe('mapa', () => {
     e.caminhos.clear(); R.mapaMudou(); correr(1); expect(e.prod[granja().id].guardado).toBe(20);
   });
   test('ligar a porteira acha um caminho que funciona', () => {
-    e.enfeites = []; const p = novoPredio(e, 'horta', 52, 99); expect(M.porqueNaoCabe(e, p)).toBeNull(); e.predios.push(p);
+    e.enfeites = []; const p = novoPredio(e, 'alface', 52, 99); expect(M.porqueNaoCabe(e, p)).toBeNull(); e.predios.push(p);
     const c = M.caminhoAte(e, p)!; expect(c.length).toBeGreaterThan(0); c.forEach((b) => { expect(M.livreParaCaminho(e, b % 122, Math.floor(b / 122))).toBe(true); e.caminhos.add(b); }); expect(M.ligados(e).has(p.id)).toBe(true);
   });
   test('obra em cima de mato limpa o mato; enfeite comprado continua barrando', () => {
@@ -37,13 +38,13 @@ describe('producao', () => {
   test('a racao custa 30% do que a granja produz', () => { expect(R.consumo(e, granja()) * 130).toBeCloseTo(0.3 * (900 / 0.7), 5); });
   test('melhoria segue a formula e o estagio 2 precisa de espaco', () => {
     e.enfeites = []; e.nivel = 6; e.dinheiro = 1e6; const p = granja(); expect(R.custoMelhoria(p)).toBe(490); for (let i = 0; i < 3; i++) R.melhorar(e, p, av); expect([p.nivel, p.w]).toEqual([4, 10]);
-    expect(R.rendaBase('granja', 4)).toBe(2250); const outro = novoJogo(3); outro.nivel = 6; outro.dinheiro = 1e6; const g = R.predio(outro, 'granja')!; g.nivel = 3; outro.predios.push(novoPredio(outro, 'horta', 66, 110)); expect(R.melhorar(outro, g, av).ok).toBe(false); expect(g.nivel).toBe(3);
+    expect(R.rendaBase('granja', 4)).toBe(2250); const outro = novoJogo(3); outro.nivel = 6; outro.dinheiro = 1e6; const g = R.predio(outro, 'granja')!; g.nivel = 3; outro.predios.push(novoPredio(outro, 'alface', 66, 110)); expect(R.melhorar(outro, g, av).ok).toBe(false); expect(g.nivel).toBe(3);
   });
   test('funcionario guarda no paiol, recebe 20% e respeita o limite com o jogo fechado', () => {
     const p = granja(); e.nivel = 4; e.dinheiro = 1e4; e.insumos.racao = 1e4; const c = R.candidatos(e, p)[0]; Object.assign(c, { eficiencia: 3, preco: 3 }); expect(R.contratar(e, p, c.id, av).ok).toBe(true); expect(e.dinheiro).toBe(1e4 - 648);
     e.estoque = {}; correr(30, true); expect(e.estoque.ovo! * 9.1).toBeCloseTo(8 * 900 * 0.8, -1);
   });
-  test('adubo e fertilizante somam 32%', () => { e.enfeites = []; e.nivel = 6; e.dinheiro = 1e4; expect(R.construir(e, 'horta', 52, 98).ok).toBe(true); M.caminhoAte(e, R.predio(e, 'horta')!)!.forEach((b) => e.caminhos.add(b)); R.mapaMudou(); const p = R.predio(e, 'horta')!, a = R.ritmo(e, p).porHora; Object.assign(e.prod[p.id], { adubo: true, fertilizante: true }); e.insumos.adubo = e.insumos.fertilizante = 5; expect(R.ritmo(e, p).porHora / a).toBeCloseTo(1.32); });
+  test('adubo e fertilizante somam 32%', () => { e.enfeites = []; e.nivel = 6; e.dinheiro = 1e4; expect(R.construir(e, 'alface', 52, 98).ok).toBe(true); M.caminhoAte(e, R.predio(e, 'alface')!)!.forEach((b) => e.caminhos.add(b)); R.mapaMudou(); const p = R.predio(e, 'alface')!, a = R.ritmo(e, p).porHora; Object.assign(e.prod[p.id], { adubo: true, fertilizante: true }); e.insumos.adubo = e.insumos.fertilizante = 5; expect(R.ritmo(e, p).porHora / a).toBeCloseTo(1.32); });
 });
 
 describe('criacao', () => {
@@ -80,9 +81,9 @@ test('ritmo da 0.1: quem joga direito chega ao nivel 5 em poucas horas e nunca f
   while (e.nivel < 5 && t < 40 * 60) {
     R.passo(e, 60e3, false, av); t++;
     if (t % 5 === 0) for (const p of e.predios) R.coletar(e, p, av);
-    if (e.insumos.racao < 5 && !e.entregas.length) R.comprarInsumo(e, 'racao', 5); if (R.predio(e, 'horta') && e.insumos.semente < 5 && !e.entregas.some((x) => x.tipo === 'semente')) R.comprarInsumo(e, 'semente', 5);
+    if (e.insumos.racao < 5 && !e.entregas.length) R.comprarInsumo(e, 'racao', 5); if (R.predio(e, 'alface') && e.insumos.semente < 5 && !e.entregas.some((x) => x.tipo === 'semente')) R.comprarInsumo(e, 'semente', 5);
     for (const o of [...e.encomendas]) R.entregar(e, o.i); const v = R.vendas(e).filter((x) => !x.trava); const boa = v.find((x) => x.cliente.id === 'feira') ?? v.find((x) => x.cliente.id === 'padaria') ?? v[0]; if (boa && t % 5 === 0) R.vender(e, boa.cliente.id);
-    for (const [k, x, y] of [['horta', 56, 98], ['criacao', 62, 98]] as const) if (!R.predio(e, k) && R.construir(e, k, x, y).ok) { M.caminhoAte(e, R.predio(e, k)!)?.forEach((b) => e.caminhos.add(b)); R.mapaMudou(); if (k === 'criacao') e.destino = 'frango'; marcos.push(`${k} ${t}min`); }
+    for (const [k, x, y] of [['alface', 56, 98], ['criacao', 62, 98]] as const) if (!R.predio(e, k) && R.construir(e, k, x, y).ok) { M.caminhoAte(e, R.predio(e, k)!)?.forEach((b) => e.caminhos.add(b)); R.mapaMudou(); if (k === 'criacao') e.destino = 'frango'; marcos.push(`${k} ${t}min`); }
     const m = [...e.predios].filter((p) => PREDIOS[p.tipo].renda && !R.travaMelhoria(e, p)).sort((a, b) => R.custoMelhoria(a) - R.custoMelhoria(b))[0]; if (m && e.dinheiro > R.custoMelhoria(m) + 900) { R.melhorar(e, m, av); marcos.push(`${m.tipo}${m.nivel} ${t}`); }
     if (av.some((a) => a.tipo === 'nivel')) { marcos.push(`NIVEL ${e.nivel} ${t}min`); av.length = 0; }
     expect(e.dinheiro).toBeGreaterThanOrEqual(0);
@@ -96,4 +97,19 @@ describe('card informativo', () => {
     const p = novoPredio(e, 'composteira', 62, 116); e.predios.push(p); for (const b of M.caminhoAte(e, p) ?? []) e.caminhos.add(b); R.mapaMudou(); expect(R.ligadosDe(e).has(p.id)).toBe(true);
     const antes = e.insumos.adubo; correr(10.1); expect(e.insumos.adubo - antes).toBe(15); expect(FICHAS.composteira.ganha).toContain('15 sacos de adubo a cada 10 horas');
   });
+});
+
+describe('uma cultura por horta', () => {
+  test('fazenda salva na 0.1.3 abre com a horta que estava plantada e nao perde nada', () => {
+    const velho = JSON.parse(texto013), h = velho.predios.find((p: { tipo: string }) => p.tipo === 'horta'), n = deTexto(texto013), c = R.predio(n, 'couve')!;
+    expect([c.id, c.x, c.y, c.nivel]).toEqual([h.id, h.x, h.y, h.nivel]); expect(n.predios.length).toBe(velho.predios.length); expect(R.funcionarioDe(n, c)?.nome).toBe(velho.equipe[0].nome);
+    expect([n.dinheiro, n.xp, n.estoque, n.insumos]).toEqual([velho.dinheiro, velho.xp, velho.estoque, velho.insumos]); expect(R.itemDe(n, c)).toBe('couve'); R.mapaMudou(); expect(R.ritmo(n, c).porHora).toBeGreaterThan(0);
+    expect(n.encomendas.map((o) => o.i)).toEqual([0, 4]); expect(paraTexto(deTexto(paraTexto(n)))).toBe(paraTexto(n));
+  });
+  test('as tres hortas convivem, cada uma com a sua cultura', () => { e.enfeites = []; e.nivel = 4; e.dinheiro = 1e5; for (const [t, x] of [['alface', 50], ['rucula', 55], ['couve', 65]] as const) { expect(R.construir(e, t, x, 98).ok).toBe(true); expect(R.itemDe(e, R.predio(e, t)!)).toBe(t); } expect(R.construir(e, 'alface', 50, 103).ok).toBe(false); });
+  test('so aparece encomenda do que a fazenda produz', () => { e.nivel = 4; e.conta.encomendas = 5; for (let i = 0; i < 40; i++) { e.encomendas = []; e.tempo += 7919; R.passo(e, 1000, false, av); for (const o of e.encomendas) expect(Object.keys(ENCOMENDAS[o.i].pede)).toEqual(['ovo']); } });
+});
+test('simbolo: colher, sem racao, praga e sem caminho', () => {
+  const p = granja(), s = e.prod[p.id]; expect(R.simbolo(e, p)).toBe('colher'); R.coletar(e, p, av); expect(R.simbolo(e, p)).toBeNull(); correr(0.2); expect(R.simbolo(e, p)).toBe('colher');
+  s.guardado = 0; e.insumos.racao = 0; expect(R.simbolo(e, p)).toBe('insumo'); s.praga = 1; expect(R.simbolo(e, p)).toBe('praga'); e.caminhos.clear(); R.mapaMudou(); expect(R.simbolo(e, p)).toBe('cortado');
 });

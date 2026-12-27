@@ -11,11 +11,11 @@ export type Obra =
   | { ferramenta: 'mover'; id: number; x: number; y: number } | { ferramenta: 'caminho' } | { ferramenta: 'quadra'; partes: 1 | 2 | 4 } | { ferramenta: 'apagar' } | { ferramenta: 'escolher' };
 interface Eventos {
   mapa: []; mudou: []; aviso: [texto: string, tom: 'bom' | 'ruim' | 'nota']; festa: [titulo: string, texto: string]; selecionar: [M.Predio | null]; modo: []; obra: []; posicao: []; voou: [texto: string, x: number, y: number, icone?: string];
-  teiu: [boolean]; viagem: ['saiu' | 'voltou']; fala: [quem: string, texto: string, depois?: () => void]; visual: []; quadra: [number]; fim: [];
+  teiu: [boolean]; viagem: ['saiu' | 'voltou']; fala: [quem: string, texto: string, depois?: () => void]; visual: []; quadra: [number]; fim: []; entrar: []; sel: [];
 }
 type Nome = keyof Eventos;
 class Jogo {
-  e: Estado = novoJogo(); modo: 'fazendeiro' | 'gestor' = 'fazendeiro'; obra: Obra | null = null; controle = { x: 0, y: 0 }; pronto = false; parado = false;
+  e: Estado = novoJogo(); modo: 'fazendeiro' | 'gestor' = 'fazendeiro'; obra: Obra | null = null; /** predio escolhido, com as opcoes embaixo */ sel: number | null = null; controle = { x: 0, y: 0 }; pronto = false; parado = false;
   teiuSolto = false; pilha: (() => void)[] = []; private ouvintes = new Map<Nome, ((...a: never[]) => void)[]>(); private resto = 0; private desdeSalvo = 0; private ultimoSalvo = 0; private achados = 0;
   on<K extends Nome>(n: K, f: (...a: Eventos[K]) => void) { const l = this.ouvintes.get(n) ?? []; l.push(f as never); this.ouvintes.set(n, l); }
   emit<K extends Nome>(n: K, ...a: Eventos[K]) { for (const f of this.ouvintes.get(n) ?? []) (f as unknown as (...x: Eventos[K]) => void)(...a); }
@@ -49,6 +49,8 @@ class Jogo {
   cuidar(p: M.Predio) { const r = R.cuidar(this.e, p); if (r.ok) { this.marca('cuidou'); this.emit('voou', '+10%', p.x + p.w / 2, p.y, p.tipo === 'granja' ? 'i-coracao' : 'i-regar'); } this.diz(r, p.tipo === 'granja' ? 'galinha' : 'regar', false); if (!r.ok) return; }
   limpar(id: number) { const o = this.e.enfeites.find((x) => x.id === id); if (!o) return; const mato = ENFEITES[o.tipo].mato, r = R.limpar(this.e, id); tocar('limpar'); this.marca('limpou'); if (r && !mato) this.emit('aviso', `Vendido por ${R.dinheiro(ENFEITES[o.tipo].custo / 2)}`, 'nota'); this.mudouMapa(); }
   trocarModo(m = this.modo === 'gestor' ? 'fazendeiro' as const : 'gestor' as const) { if (m === this.modo) return; this.modo = m; tocar('toque'); this.marca(m); this.controle.x = this.controle.y = 0; if (m === 'fazendeiro' && this.obra) this.sairObra(); this.emit('modo'); }
+
+  escolher(p: M.Predio | null) { const id = p?.id ?? null; if (id === this.sel) return; this.sel = id; this.emit('sel'); }
 
   // ---------- obra ----------
   entrarObra(o: Obra) { this.trocarModo('gestor'); this.obra = o; this.emit('selecionar', null); this.emit('obra'); }
