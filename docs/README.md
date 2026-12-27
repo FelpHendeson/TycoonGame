@@ -40,6 +40,7 @@ Nas páginas, "ver 16" quer dizer a página de número 16.
 | [20. Criação de animais](20-criacao-de-animais.md) | galo, cercados, reprodução e destino |
 | [21. Insumos](21-insumos-racao-adubo-e-fertilizante.md) | ração, adubo, fertilizante e composteira |
 | [22. Peixes](22-peixes-lago-e-pesque-e-pague.md) | lago de peixes e pesque e pague |
+| [23. Melhorias de fluxo e sistemas](23-melhorias-de-fluxo-e-sistemas.md) | proposta: o que trazer de outros jogos, em ordem |
 
 ## Listas
 
