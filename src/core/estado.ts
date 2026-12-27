@@ -1,7 +1,7 @@
 import { ENCOMENDAS, ENFEITES, type Cultura, type Insumo, type Item, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
 import { estagio, idx, nascerMato, QUADRA_INICIAL, tamanho, type Enfeite, type Predio, type Terreno } from './mapa';
 
-export const VERSAO = 2;
+export const VERSAO = 3;
 export type Estoque = Partial<Record<Item, number>>;
 export interface Aparencia { corpo: 'm' | 'f'; pele: number; cabelo: number; corCabelo: number; cima: number; corCima: number; baixo: number; corBaixo: number; calcado: number; corCalcado: number; cabeca: number; corCabeca: number }
 export interface Funcionario { id: number; nome: string; funcao: 'granjeiro' | 'agricultor'; eficiencia: number; cuidado: number; preco: number; fala: string; visual: Aparencia; predio: number }
@@ -11,13 +11,15 @@ export type Fase = 'choco' | 'pintinho' | 'jovem' | 'adulto';
 export interface Lote { id: number; idade: number; machos: number; femeas: number; pedir?: Fase; resolvida?: Fase }
 export interface Prod { guardado: number; horas: number; cuidado: number; praga?: number; adubo?: boolean; fertilizante?: boolean; solta?: boolean; extras?: number; tela?: boolean; nomeGalinha?: string }
 export interface Viagem { cliente: string; itens: Estoque; valor: number; fim: number; inicio: number; insumo?: { tipo: Insumo; n: number } }
-export interface Encomenda { i: number; surge: number }
+/** tam: posicao em TAMANHOS. guardar: a venda comum nao mexe no que este pedido precisa. premio: movel que vem junto */
+export interface Encomenda { i: number; surge: number; tam: number; pede: Estoque; guardar?: boolean; premio?: string }
+export interface Coop { chegou: number; vai: number; caixas: { item: Item; n: number; ok?: boolean }[]; premio?: string }
 export interface Movel { id: number; tipo: string; x: number; y: number; vira?: boolean }
 export interface Estado extends Terreno {
   v: number; salvoEm: number; semente: number; proximo: number; tempo: number;
   dinheiro: number; xp: number; nivel: number; nome: string; fazenda: string; visual: Aparencia;
   prod: Record<number, Prod>; estoque: Estoque; insumos: Record<Insumo, number>; usarMilho: boolean; autoCompra: Partial<Record<Insumo, number>>;
-  entregas: { tipo: Insumo; n: number; fim: number }[]; viagem: Viagem | null; zuleide: number; encomendas: Encomenda[];
+  entregas: { tipo: Insumo; n: number; fim: number }[]; viagem: Viagem | null; zuleide: number; encomendas: Encomenda[]; coop: Coop | null; proximaCoop: number;
   lotes: Lote[]; reproduz: boolean; destino: Destino; galos: number; composto: number;
   equipe: Funcionario[]; candidatos: Record<string, Funcionario[]>; cachorro: string | null;
   proximoTeiu: number; teius: number; defesas: number; proximaPraga: number;
@@ -38,7 +40,7 @@ export function novoJogo(semente = 7): Estado {
   const e: Estado = {
     v: VERSAO, salvoEm: 0, semente, proximo: 1, tempo: 0, dinheiro: 1200, xp: 0, nivel: 1, nome: '', fazenda: '', visual: { ...VISUAL_PADRAO.m },
     quadras: [QUADRA_INICIAL], caminhos: new Set(), predios: [], enfeites: [], prod: {}, estoque: {}, insumos: { racao: 8, semente: 0, adubo: 0, fertilizante: 0 }, usarMilho: false, autoCompra: {},
-    entregas: [], viagem: null, zuleide: 0, encomendas: [], lotes: [], reproduz: true, destino: 'perguntar', galos: 1, composto: 0,
+    entregas: [], viagem: null, zuleide: 0, encomendas: [], coop: null, proximaCoop: 0, lotes: [], reproduz: true, destino: 'perguntar', galos: 1, composto: 0,
     equipe: [], candidatos: {}, cachorro: null, proximoTeiu: 0, teius: 0, defesas: 0, proximaPraga: 0, casa: 1, moveis: [], objetos: 0, limpezas: 0,
     conquistas: [], conta: { ovos: 0, verduras: 0, milho: 0, vendas: 0, ganho: 0, encomendas: 0, aves: 0 }, minutos: { fazendeiro: 0, gestor: 0 }, tutorial: 0, dicas: [],
     opcoes: { som: 0.8, musica: 0.5, vibrar: true, calmo: false },
@@ -58,7 +60,7 @@ export function paraTexto(e: Estado): string {
   for (const i of c) { const n = t.length; if (n && t[n - 2] + t[n - 1] === i) t[n - 1]++; else t.push(i, 1); }
   return JSON.stringify({ ...e, caminhos: t });
 }
-type Antigo = { predios: { id: number; tipo: string }[]; prod?: Record<number, { cultura?: Cultura }>; candidatos?: Record<string, Funcionario[]>; encomendas?: Encomenda[]; estoque?: Estoque };
+type Antigo = { predios: { id: number; tipo: string }[]; prod?: Record<number, { cultura?: Cultura }>; candidatos?: Record<string, Funcionario[]>; encomendas?: Encomenda[]; estoque?: Estoque; tutorial?: number };
 const MIGRA: Record<number, (d: Antigo) => void> = {
   /** ate a 0.1.3 a horta unica trocava de cultura: vira a horta do que estava plantado, com o mesmo nivel, lugar e funcionario */
   1: (d) => {
@@ -67,6 +69,8 @@ const MIGRA: Record<number, (d: Antigo) => void> = {
     // pedido de verdura que a fazenda nao planta mais, nem tem guardada, sai para dar lugar a outro
     d.encomendas = d.encomendas?.filter((o) => (Object.entries(ENCOMENDAS[o.i]?.pede ?? {}) as [Item, number][]).every(([i, n]) => !['alface', 'couve', 'rucula'].includes(i) || i === ficou || (d.estoque?.[i] ?? 0) >= n));
   },
+  /** ate a 0.1.4 o pedido tinha quantidade fixa, e o tutorial nao falava do segundo predio (passo 12) */
+  2: (d) => { d.encomendas = d.encomendas?.filter((o) => ENCOMENDAS[o.i]).map((o) => ({ i: o.i, surge: o.surge, tam: 0, pede: { ...ENCOMENDAS[o.i].pede } })); if ((d.tutorial ?? 0) >= 12) d.tutorial!++; },
 };
 /** Aceita qualquer versao antiga: aplica as migracoes e completa campos que ainda nao existiam. */
 export function deTexto(texto: string): Estado {

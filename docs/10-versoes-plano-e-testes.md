@@ -60,12 +60,13 @@ Escolhas feitas ao programar. Onde diferem das outras páginas, valem estas para
 | Preços das aves | pintinho R$ 290, frango R$ 570, franga R$ 640, adulta R$ 1.000, antes da ração |
 | Criação | no máximo 3 lotes, um chocando por vez |
 | Galinhas soltas | ovo vale 25% mais e 13% se perdem no pasto |
+| Horas até encher sem funcionário | granja e rúcula 1, alface 0,5, couve 4 |
 | Quadras novas | R$ 1.500 no nível 3, R$ 6.000 no 4 e R$ 20.000 no 5 |
 | Paiol | cada nível soma 1 hora de trabalho aos funcionários com o jogo fechado |
 | Feira | sempre aberta |
 | Tamanho dos prédios | níveis 1 a 3 em 4 × 4 e níveis 4 a 6 em 10 × 4 |
 
-**Ritmo simulado:** jogando sem parar, nível 3 em cerca de 10 minutos, nível 4 em 1 hora e nível 5 em 2 horas.
+**Ritmo simulado:** jogando sem parar, nível 3 em cerca de 10 minutos, nível 4 em 1 hora e nível 5 em 2 horas. Ritmo novo na seção da 0.1.5.
 
 **Ainda falta (26/12/2026):** testar em celular de verdade e medir desempenho.
 
@@ -141,3 +142,18 @@ Pedido do Felipe, que viu a composteira no menu e não tinha como saber para que
 - Fazenda salva antes disso: a horta vira a da cultura que estava plantada, no mesmo lugar, com o mesmo nível e funcionário. Os testes abrem um save real da 0.1.3.
 - Encomenda só pede o que a fazenda já produz.
 - Com mais duas hortas, os níveis 5 e 6 chegam mais rápido. Conferir o ritmo no próximo teste.
+
+## 0.1.5: segundo prédio, pedidos que crescem e lista do que fazer (27/12/2026)
+
+- Entram as melhorias de 1 a 4 da [23](23-melhorias-de-fluxo-e-sistemas.md), escolhidas pelo Felipe.
+- **Casa:** a primeira reforma libera mais uma granja e uma lavoura de cada tipo, pelo dobro do preço.
+- **Pedidos:** o tamanho acompanha a produção. Guardar separa no paiol o que o pedido precisa.
+- **Cooperativa:** caminhão uma vez por dia, do nível 4 em diante. Regras na [16](16-vendas-transporte-e-mercado.md).
+- **Lista:** a meta no alto abre "O que fazer agora", e os botões ganham números.
+- **Culturas:** cada horta tem preço, renda e tempo até encher próprios.
+- O nível 6 pede 150 mil de experiência, e não mais 210 mil.
+- Fazenda salva antes disso continua valendo. Os pedidos abertos mantêm a quantidade.
+
+**Ritmo simulado, sem nenhum erro do jogador:** jogando direto, nível 4 em 50 minutos, nível 5 em 1 h 40 e nível 6 em 8 horas, sempre com algo para comprar. Entrando 3 vezes por dia, nível 6 em 40 horas. Uma pessoa de verdade demora mais.
+
+**Falta:** conferir esse ritmo em um celular, com alguém jogando.

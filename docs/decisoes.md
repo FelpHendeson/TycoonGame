@@ -4,6 +4,7 @@ Mudou uma regra? Altere a página do assunto e anote aqui o motivo, no alto da l
 
 | Data | Área | Decisão | Escolha | Motivo |
 | --- | --- | --- | --- | --- |
+| 27/12/2026 | Design | O que trazer de outros jogos de construção e fazenda? | Primeiro quatro coisas: a casa libera mais prédios, encomendas que crescem com o caminhão da cooperativa, lista do que fazer e um papel para cada cultura. Regras na 23. | Escolha do Felipe entre as nove propostas. Os números são proposta nossa, medidos com jogador simulado. |
 | 27/12/2026 | Design | Como se escolhe o que plantar? | Uma cultura por construção: Horta de alface, de rúcula e de couve, além do Milharal. Preços e rendas no catálogo. | Pedido do Felipe: escolher entre três na mesma horta era ruim. Níveis, preços e rendas são proposta nossa, para cada horta ter o seu papel. |
 | 27/12/2026 | Interface | O que acontece ao tocar em uma construção? | Com o símbolo do produto, coleta. Sem ele, mostra opções embaixo. Regras na 05. | Pedido do Felipe, com Clash of Clans como referência. |
 | 26/12/2026 | Design | Como o jogador descobre para que serve um prédio? | Card informativo ao tocar no prédio em Construir, inclusive bloqueado, e botão "Para que serve" nos prontos. | Pedido do Felipe ao testar a 0.1.2 no celular. |

@@ -2,7 +2,7 @@
 
 Jogo de fazenda para celular (APK Android), com versão web feita do mesmo código. Uma pessoa comum da cidade compra um terreno no mato com uma casa caindo aos pedaços e vira magnata das fazendas. Pixel art, com personagem que anda pela fazenda e visão de cima à escolha.
 
-**Situação em 26/12/2026:** a 0.1.4 está na [web](https://magnata-das-fazendas.vercel.app) e em [APK](https://github.com/FelpHendeson/TycoonGame/releases). Falta testar em celular de verdade.
+**Situação em 27/12/2026:** a versão atual é a 0.1.5. As versões ficam na [web](https://magnata-das-fazendas.vercel.app) e em [APK](https://github.com/FelpHendeson/TycoonGame/releases). Falta testar em celular de verdade.
 
 Esta pasta é a documentação oficial. Até 26/12/2026 ela ficava no Notion.
 
@@ -40,6 +40,7 @@ Nas páginas, "ver 16" quer dizer a página de número 16.
 | [20. Criação de animais](20-criacao-de-animais.md) | galo, cercados, reprodução e destino |
 | [21. Insumos](21-insumos-racao-adubo-e-fertilizante.md) | ração, adubo, fertilizante e composteira |
 | [22. Peixes](22-peixes-lago-e-pesque-e-pague.md) | lago de peixes e pesque e pague |
+| [23. Melhorias de fluxo e sistemas](23-melhorias-de-fluxo-e-sistemas.md) | o que trazer de outros jogos: 1 a 4 na 0.1.5, 5 a 9 em proposta |
 
 ## Listas
 
