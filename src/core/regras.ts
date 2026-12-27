@@ -1,5 +1,5 @@
 /** Simulacao e acoes. Nada aqui sabe de tela: recebe o estado, muda e devolve o que aconteceu. */
-import { AVES, CASA_OBRA2, CLIENTES, COMBUSTIVEL, CONQUISTAS, CUSTO_PAIOL, DEFESAS, ENCOMENDAS, ENFEITES, ENTREGA_MIN, ESPIGAS_POR_SACO, EXPANSOES, FALAS_EQUIPE, FRETE, INSUMOS, ITENS, MOVEIS, NIVEL_MAX, NOMES_EQUIPE, PACOTES, PREDIOS, REMEDIO_LAGARTA, RENDE, XP_NIVEL, ZULEIDE_VOLTA_MIN, type Cliente, type Insumo, type Item, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
+import { AVES, ehHorta, CASA_OBRA2, CLIENTES, COMBUSTIVEL, CONQUISTAS, CUSTO_PAIOL, DEFESAS, ENCOMENDAS, ENFEITES, ENTREGA_MIN, ESPIGAS_POR_SACO, EXPANSOES, FALAS_EQUIPE, FRETE, INSUMOS, ITENS, MOVEIS, NIVEL_MAX, NOMES_EQUIPE, PACOTES, PREDIOS, REMEDIO_LAGARTA, RENDE, XP_NIVEL, ZULEIDE_VOLTA_MIN, type Cliente, type Insumo, type Item, type TipoEnfeite, type TipoPredio } from '../data/catalogo';
 import { ADUBO_LOTE, HORAS_ADUBO } from '../data/fichas';
 import { VISUAL_PADRAO, novoEnfeite, novoPredio, prodNova, type Estado, type Estoque, type Fase, type Funcionario, type Lote } from './estado';
 import { distQuadras, ligados, lugarParaCrescer, matoEm, nascerMato, porqueNaoCabe, quadraDe, sorteio, vizinhasAVenda, type Predio, type Ret } from './mapa';
@@ -26,7 +26,15 @@ export const rendaBase = (tipo: TipoPredio, nivel: number) => (PREDIOS[tipo].ren
 export const horasDeposito = (e: Estado, p: Predio) => (funcionarioDe(e, p) ? Math.min(20, 8 + 0.5 * Math.max(0, p.nivel - 4) + (predio(e, 'paiol')?.nivel ?? 1) - 1) : 1);
 export const perdaDistancia = (e: Estado, p: Predio) => { const d = predio(e, 'paiol'); return d ? Math.min(0.1, 0.02 * distQuadras(quadraDe(p.x + p.w / 2, p.y + 2), quadraDe(d.x + 2, d.y + 2))) : 0; };
 export const vagasGranja = (n: number) => 12 + 6 * (n - 1), galinhasBase = (n: number) => 10 + 5 * (n - 1);
-export const itemDe = (e: Estado, p: Predio): Item => (p.tipo === 'granja' ? (e.prod[p.id].solta ? 'caipira' : 'ovo') : p.tipo === 'horta' ? e.prod[p.id].cultura! : 'milho');
+export const itemDe = (e: Estado, p: Predio): Item => (p.tipo === 'granja' ? (e.prod[p.id].solta ? 'caipira' : 'ovo') : ehHorta(p.tipo) ? p.tipo : 'milho');
+/** a fazenda tem como produzir este item hoje */
+export const produz = (e: Estado, i: Item) => { const t: TipoPredio = AVES.includes(i) ? 'criacao' : i === 'ovo' || i === 'caipira' ? 'granja' : i === 'milho' ? 'milharal' : (i as TipoPredio); return !!predio(e, t); };
+/** simbolo em cima do predio: o toque resolve o que ele mostra. O predio esta cheio o bastante para valer a coleta? */
+export function valeColher(e: Estado, p: Predio) { const s = e.prod[p.id]; return !!s && s.guardado >= Math.max(1, Math.min((rendaBase(p.tipo, p.nivel) / ITENS[itemDe(e, p)].xp) * 0.12, 40)); }
+export function simbolo(e: Estado, p: Predio): 'cortado' | 'praga' | 'decidir' | 'colher' | 'insumo' | null {
+  const s = e.prod[p.id], i = PREDIOS[p.tipo].insumo; if (p.tipo !== 'casa' && !ligadosDe(e).has(p.id)) return 'cortado'; if (s?.praga) return 'praga'; if (p.tipo === 'criacao') return e.lotes.some((l) => l.pedir) ? 'decidir' : null;
+  if (valeColher(e, p)) return 'colher'; return i && e.insumos[i] <= 0 && !(i === 'racao' && e.usarMilho) ? 'insumo' : null;
+}
 export const salario = (f: Funcionario) => 0.2 - 0.01 * (f.preco - 3);
 
 /** unidades por hora agora, com tudo que ajuda e atrapalha */
@@ -152,8 +160,8 @@ export function passo(e: Estado, ms: number, ausente: boolean, avisos: Aviso[]) 
     avisos.push({ tipo: 'viagem', texto: `Seu Anselmo voltou com ${dinheiro(v.valor)}${v.insumo ? ` e ${v.insumo.n} ${INSUMOS[v.insumo.tipo].um}s` : ''}.`, n: v.valor });
   }
   if (e.equipe.length) for (const [t, min] of Object.entries(e.autoCompra) as [Insumo, number][]) if (min > 0 && e.insumos[t] < min && !e.entregas.some((x) => x.tipo === t)) comprarInsumo(e, t, e.dinheiro > custoInsumo(t, 20, true) * 2 ? 20 : 5);
-  while (e.encomendas.length < 3) { const u = e.encomendas.map((x) => x.i), pode = ENCOMENDAS.map((_, i) => i).filter((i) => ENCOMENDAS[i].nivel <= e.nivel && !u.includes(i)); if (!pode.length) break; const nova = !e.conta.encomendas && !u.length ? 0 : pode[Math.floor(sorteio(e.semente + e.tempo + u.length)() * pode.length)]; e.encomendas.push({ i: nova, surge: e.conta.encomendas ? e.tempo + 3 * MIN : 0 }); }
-  if (!ausente && e.proximaPraga && e.tempo > e.proximaPraga) { const p = predio(e, 'horta'); e.proximaPraga = e.tempo + (60 + 60 * Math.random()) * MIN; if (p && !e.prod[p.id].praga) { e.prod[p.id].praga = e.tempo; avisos.push({ tipo: 'praga', texto: 'Lagartas na horta! Toque nelas ou chame o remédio.' }); } }
+  while (e.encomendas.length < 3) { const u = e.encomendas.map((x) => x.i), pode = ENCOMENDAS.map((_, i) => i).filter((i) => ENCOMENDAS[i].nivel <= e.nivel && !u.includes(i) && (Object.keys(ENCOMENDAS[i].pede) as Item[]).every((k) => produz(e, k))); if (!pode.length) break; const nova = !e.conta.encomendas && !u.length ? 0 : pode[Math.floor(sorteio(e.semente + e.tempo + u.length)() * pode.length)]; e.encomendas.push({ i: nova, surge: e.conta.encomendas ? e.tempo + 3 * MIN : 0 }); }
+  if (!ausente && e.proximaPraga && e.tempo > e.proximaPraga) { const hs = e.predios.filter((x) => ehHorta(x.tipo)), p = hs[Math.floor(Math.random() * hs.length)]; e.proximaPraga = e.tempo + (60 + 60 * Math.random()) * MIN; if (p && !hs.some((x) => e.prod[x.id].praga)) { e.prod[p.id].praga = e.tempo; avisos.push({ tipo: 'praga', texto: 'Lagartas na horta! Toque nelas ou chame o remédio.' }); } }
 }
 
 export interface Resumo { horas: number; ganho: number; xp: number; estoque: Estoque; cheio: boolean; avisos: Aviso[]; teiu: number | null }
@@ -176,7 +184,8 @@ export function coletar(e: Estado, p: Predio, avisos: Aviso[]): { item: Item; n:
 }
 export const DURA_CUIDADO = 30;
 export function cuidar(e: Estado, p: Predio): Resposta { const s = e.prod[p.id]; if (!s) return nao(''); if (s.cuidado > e.tempo + 5 * MIN) return nao('Já está bem cuidado.'); s.cuidado = e.tempo + DURA_CUIDADO * MIN; return sim('+10% por 30 minutos'); }
-export function tirarLagartas(e: Estado, pagar: boolean): Resposta { const p = predio(e, 'horta'); if (!p) return nao(''); if (pagar) { if (e.dinheiro < REMEDIO_LAGARTA) return falta(e, REMEDIO_LAGARTA); e.dinheiro -= REMEDIO_LAGARTA; } delete e.prod[p.id].praga; return sim('Horta limpa. As joaninhas agradecem.'); }
+export const comPraga = (e: Estado) => e.predios.find((p) => e.prod[p.id]?.praga);
+export function tirarLagartas(e: Estado, pagar: boolean): Resposta { const p = comPraga(e); if (!p) return nao(''); if (pagar) { if (e.dinheiro < REMEDIO_LAGARTA) return falta(e, REMEDIO_LAGARTA); e.dinheiro -= REMEDIO_LAGARTA; } delete e.prod[p.id].praga; return sim('Horta limpa. As joaninhas agradecem.'); }
 
 // ---------- teiu ----------
 /** devolve quantos ovos ele levou; 0 quando foi defendido */
@@ -235,7 +244,7 @@ export function recusar(e: Estado, i: number) { e.encomendas = e.encomendas.filt
 export function construir(e: Estado, tipo: TipoPredio, x: number, y: number): Resposta {
   const d = PREDIOS[tipo]; if (predio(e, tipo)) return nao('Você já tem este prédio.'); if (e.nivel < d.nivel) return nao(`Libera no nível ${d.nivel}`); if (e.dinheiro < d.custo) return falta(e, d.custo);
   const p = novoPredio(e, tipo, x, y); if (porqueNaoCabe(e, p)) return nao('Não cabe aqui.');
-  e.dinheiro -= d.custo; abrirEspaco(e, p); e.predios.push(p); if (d.insumo) e.prod[p.id] = prodNova(tipo); if (d.insumo === 'semente') e.insumos.semente += 5; mapaMudou(); return sim(`${d.nome} no lugar.`);
+  e.dinheiro -= d.custo; abrirEspaco(e, p); e.predios.push(p); if (d.insumo) e.prod[p.id] = prodNova(); if (d.insumo === 'semente') e.insumos.semente += 5; mapaMudou(); return sim(`${d.nome} no lugar.`);
 }
 export function desconstruir(e: Estado, id: number, devolve: number) { e.predios = e.predios.filter((p) => p.id !== id); delete e.prod[id]; e.dinheiro += devolve; mapaMudou(); }
 export function enfeitar(e: Estado, tipo: TipoEnfeite, x: number, y: number): Resposta {
@@ -254,7 +263,7 @@ export function mover(e: Estado, o: { id: number; x: number; y: number; w: numbe
 export function travaMelhoria(e: Estado, p: Predio): string | null {
   if (p.nivel >= PREDIOS[p.tipo].max || (p.tipo === 'casa' && e.casa >= 2)) return 'No máximo desta versão';
   if (p.tipo === 'casa' && e.nivel < CASA_OBRA2.nivel) return `Libera no nível ${CASA_OBRA2.nivel}`;
-  if (['granja', 'horta', 'criacao', 'milharal'].includes(p.tipo) && p.nivel + 1 > Math.max(2, e.nivel)) return `Libera no nível ${p.nivel + 1}`;
+  if (PREDIOS[p.tipo].renda && p.nivel + 1 > Math.max(2, e.nivel)) return `Libera no nível ${p.nivel + 1}`;
   if (!lugarParaCrescer(e, p, p.nivel + 1)) return 'Falta espaço para crescer: precisa de 10 × 4 livres';
   return null;
 }

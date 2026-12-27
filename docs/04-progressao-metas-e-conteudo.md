@@ -20,9 +20,9 @@ Depois do nível 50: melhorias sem limite, coleções e ranking. O jogo não rec
 | Nível | Produção | Também libera |
 | --- | --- | --- |
 | 1 | Granja: ovos | personagem, porteira, garagem, caminhonete velha, ração |
-| 2 | Horta | primeira expansão de terreno |
-| 3 | Granja: criação, com reprodução ligada se quiser | composteira, abatedouro do bairro, segundo cercado, pasto aberto, remendo da casa, cachorro, eventos |
-| 4 |  | funcionários |
+| 2 | Horta de alface | primeira expansão de terreno |
+| 3 | Horta de rúcula. Granja: criação, com reprodução ligada se quiser | composteira, abatedouro do bairro, segundo cercado, pasto aberto, remendo da casa, cachorro, eventos |
+| 4 | Horta de couve | funcionários |
 | 5 | Milharal | encomendas, festa da fase 2 |
 | 6 |  | chocadeira (a partir da 0.2), alojamento, caminhonete nova, casinha pintada |
 | 7 | Pomar |  |
